@@ -26,7 +26,7 @@ rather than accrete into rocky bodies.
 from __future__ import annotations
 import numpy as np
 
-from sim import physics, chemistry, accretion, reactions, outgassing, photons
+from sim import physics, chemistry, accretion, reactions, outgassing, photons, scenarios
 from sim.elements import (
     ELEMENTS_LIST, SYMBOL_TO_ID, Element, IONIZATION_ENERGIES_EV,
 )
@@ -39,7 +39,7 @@ _INIT_CAP = 8_192   # initial allocation; doubles when full
 
 
 class World:
-    def __init__(self, cfg):
+    def __init__(self, cfg, apply_initial_state: bool = True):
         self.cfg = cfg
         cap = _INIT_CAP
 
@@ -104,6 +104,11 @@ class World:
             )
         else:
             self.photons = None
+
+        # Optional scenario seeding (presets). Skipped when restoring a
+        # snapshot, which overwrites the particle state anyway.
+        if apply_initial_state:
+            scenarios.apply(self, cfg)
 
     # ------------------------------------------------------------------
     # Array growth
@@ -345,6 +350,9 @@ class World:
                          1.0)
         vel *= ratio[:, np.newaxis]
 
+        # 5b. Optional reflective box (cfg.boundary, off by default)
+        self._apply_boundary()
+
         # 6. Ionisation flag update (must precede chemistry so ionised
         #    atoms drop their bonds this step)
         self._update_ionization()
@@ -368,6 +376,29 @@ class World:
             photons.update(self, dt)
 
         self.time += dt
+
+    # ------------------------------------------------------------------
+    # Reflective box — the only containment in the physics, and optional.
+    # ------------------------------------------------------------------
+    #   boundary:
+    #     enabled: true
+    #     half_size: 400.0     # walls at ±half_size on every axis
+    # A particle past a wall is mirrored back inside and that velocity
+    # component flips sign (elastic, energy-conserving).
+
+    def _apply_boundary(self) -> None:
+        cfg = getattr(self.cfg, 'boundary', None)
+        if cfg is None or not bool(getattr(cfg, 'enabled', False)):
+            return
+        L = float(cfg.half_size)
+        pos = self.positions[:self.n]
+        vel = self.velocities[:self.n]
+        for lim in (L, -L):
+            out = pos > L if lim > 0 else pos < -L
+            if out.any():
+                pos[out] = 2.0 * lim - pos[out]
+                vel[out] = -vel[out]
+        np.clip(pos, -L, L, out=pos)    # a particle more than 2L out lands on the wall
 
     # ------------------------------------------------------------------
     # Ionisation — per-element thresholds from real first-IE data

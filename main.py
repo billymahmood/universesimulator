@@ -4,6 +4,7 @@ Universe Simulator — entry point.
 Usage:
     python main.py
     python main.py --settings path/to/settings.yaml
+    python main.py --preset primordial_soup   (a scenario from presets/)
     python main.py --load snapshot.npz     (resume a saved world)
     python main.py --save snapshot.npz     (save on exit, and on S)
 """
@@ -18,6 +19,12 @@ import yaml
 
 from sim.world  import World
 from sim.viewer import Viewer
+
+PRESETS_DIR = Path(__file__).resolve().parent / 'presets'
+
+
+def available_presets() -> list[str]:
+    return sorted(p.stem for p in PRESETS_DIR.glob('*.yaml'))
 
 
 def _to_ns(obj):
@@ -38,7 +45,11 @@ def load_cfg(path: str = 'settings.yaml') -> SimpleNamespace:
 def main() -> None:
     parser = argparse.ArgumentParser(description='Universe Simulator')
     parser.add_argument('--settings', default=None, help='Path to settings YAML (default: settings.yaml)')
-    parser.add_argument('--load', default=None, metavar='PATH.npz', help='Resume from a saved world snapshot')
+    start = parser.add_mutually_exclusive_group()
+    start.add_argument('--preset', default=None, metavar='NAME',
+                       help=f'Start from presets/NAME.yaml (overrides --settings); '
+                            f'one of: {", ".join(available_presets())}')
+    start.add_argument('--load', default=None, metavar='PATH.npz', help='Resume from a saved world snapshot')
     parser.add_argument('--save', default=None, metavar='PATH.npz', help='Save the world on exit (and on S)')
     args = parser.parse_args()
 
@@ -53,7 +64,16 @@ def main() -> None:
             sys.exit(1)
         cfg = world.cfg
     else:
-        settings_path = Path(args.settings or 'settings.yaml')
+        if args.preset:
+            if args.preset not in available_presets():
+                print(f'Error: unknown preset {args.preset!r}. Available presets: '
+                      f'{", ".join(available_presets())}', file=sys.stderr)
+                sys.exit(1)
+            if args.settings is not None:
+                print('Warning: --settings is ignored with --preset.', file=sys.stderr)
+            settings_path = PRESETS_DIR / f'{args.preset}.yaml'
+        else:
+            settings_path = Path(args.settings or 'settings.yaml')
         if not settings_path.exists():
             print(f'Error: settings file not found: {settings_path}', file=sys.stderr)
             sys.exit(1)

@@ -150,6 +150,16 @@ If you're new to the codebase, start with one of these — they have well-define
 
 The window title HUD shows: particle count, bonds, fusions, reactions, accretions, outgassing, photon counts, state distribution (S/L/G/P), total energy + drift %, velocity-clamp count, simulation time, FPS, time-scale multiplier, top elements present, top molecules formed.
 
+## Presets
+
+Ready-made scenarios live in [`presets/`](presets/). Start one with `python main.py --preset NAME`:
+
+- `early_universe` — the default Big Bang run (identical to `settings.yaml`).
+- `protoplanetary_disk` — a young star with a rocky Keplerian disk that clumps into planets.
+- `primordial_soup` — a cold, walled box of water and CHNOPS atoms with a hot cluster as an energy source.
+
+`--preset` replaces `--settings` and can't be combined with `--load`. Presets seed their particles with the optional `initial_state` block (see [`sim/scenarios.py`](sim/scenarios.py)).
+
 ## Configuration
 
 All parameters live in [`settings.yaml`](settings.yaml) and are documented inline. The major sections:

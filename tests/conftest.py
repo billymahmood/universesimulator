@@ -13,6 +13,19 @@ def _to_ns(obj):
     return obj
 
 
+def pytest_configure(config):
+    config.addinivalue_line('markers', 'slow: long emergent-behaviour runs; skipped unless -m slow')
+
+
+def pytest_collection_modifyitems(config, items):
+    if 'slow' in (config.getoption('-m') or ''):
+        return
+    skip = pytest.mark.skip(reason='slow test; run with `pytest -m slow`')
+    for item in items:
+        if 'slow' in item.keywords:
+            item.add_marker(skip)
+
+
 @pytest.fixture
 def cfg():
     """Minimal simulation config covering all modules."""

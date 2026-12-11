@@ -99,7 +99,7 @@ def load(path):
             f'snapshot schema v{version}, this build expects v{SCHEMA_VERSION}'
         )
 
-    world = World(_to_ns(meta['config']))
+    world = World(_to_ns(meta['config']), apply_initial_state=False)
     n = int(meta['n'])
     while world._cap < n:
         world._grow()
