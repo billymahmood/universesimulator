@@ -49,6 +49,7 @@ Controls (built into vispy TurntableCamera):
   R           → reset camera (cancels cinematic mode)
   F           → cinematic camera (auto orbit + breathing elevation)
   P           → toggle astronomy palette (stellar colour-temperature)
+  S           → save a snapshot to `save_path`
   Q / Escape  → quit
   Left-click  → inspect particle (click again to deselect)
 """
@@ -214,6 +215,7 @@ class Viewer:
 
         # ---- selection / inspect ------------------------------------------
         self._selected: int | None = None
+        self.save_path = 'snapshot.npz'            # target of the S key
 
         self._select_marker = visuals.Markers(parent=self.view.scene)
         self._select_marker.antialias = 0
@@ -755,6 +757,9 @@ class Viewer:
             self._cinematic_t = 0.0
         elif k == 'P':
             self._astronomy_palette = not self._astronomy_palette
+        elif k == 'S':
+            self.world.save(self.save_path)
+            print(f'Saved world to {self.save_path}')
         elif k in ('Q', 'Escape'):
             self.canvas.app.quit()
 

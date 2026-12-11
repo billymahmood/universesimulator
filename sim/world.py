@@ -210,6 +210,19 @@ class World:
         self.n -= 1
 
     # ------------------------------------------------------------------
+    # Persistence (see sim/persistence.py)
+    # ------------------------------------------------------------------
+
+    def save(self, path) -> None:
+        from sim import persistence
+        persistence.save(self, path)
+
+    @classmethod
+    def load(cls, path) -> 'World':
+        from sim import persistence
+        return persistence.load(path)
+
+    # ------------------------------------------------------------------
     # Lineage helpers (all return uids, since ancestors may no longer exist)
     # ------------------------------------------------------------------
 
