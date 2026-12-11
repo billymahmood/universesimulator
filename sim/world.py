@@ -27,6 +27,7 @@ from __future__ import annotations
 import numpy as np
 
 from sim import physics, chemistry, accretion, reactions, outgassing, photons, scenarios
+from sim.timetiers import TierController
 from sim.elements import (
     ELEMENTS_LIST, SYMBOL_TO_ID, Element, IONIZATION_ENERGIES_EV,
 )
@@ -94,6 +95,7 @@ class World:
         self._inject_acc: float = 0.0
 
         self.injector = Injector(cfg)
+        self.tiers = TierController(cfg)    # fine / coarse time tiers (#10)
 
         # Photon population — explicit radiation transport.  Disabled when
         # cfg.photons is absent; otherwise pre-allocate the photon buffer.
@@ -297,12 +299,29 @@ class World:
     # Main step
     # ------------------------------------------------------------------
 
+    def _recompute_forces(self, coarse: bool = False) -> None:
+        """Forces at the current positions. Coarse tier: gravity + bonds only."""
+        f = self.forces_cur[:self.n]
+        f[:] = 0.0
+        if self.n == 0:
+            return
+        physics.add_gravity(self, f)
+        physics.add_bond_forces(self, f)
+        if not coarse:
+            add_thermal_pressure(self, f)
+            add_vdw_forces(self, f)
+
     def step(self, dt: float) -> None:
+        # 0. Time tier: coarse steps are longer and skip short-range work
+        base_dt = dt
+        coarse, dt = self.tiers.before_step(self, dt)
+
         # 1. Inject
         self.injector.inject(self, dt)
 
         if self.n == 0:
             self.time += dt
+            self.tiers.after_step(self, base_dt)
             return
 
         n      = self.n
@@ -317,11 +336,7 @@ class World:
 
         # 3. Recompute forces
         f_prev[:] = f_cur
-        f_cur[:]  = 0.0
-        physics.add_gravity(self, f_cur)
-        physics.add_bond_forces(self, f_cur)
-        add_thermal_pressure(self, f_cur)
-        add_vdw_forces(self, f_cur)
+        self._recompute_forces(coarse)
 
         # 4. Velocity-Verlet second half: v(t+dt) = v(t) + ½(a_old+a_new)·dt
         vel += 0.5 * ((f_prev + f_cur) / m[:, np.newaxis]) * dt
@@ -358,16 +373,19 @@ class World:
         self._update_ionization()
 
         # 7. Chemistry: bonds + fusion + radiation kicks
-        chemistry.update(self)
+        if not coarse:
+            chemistry.update(self)
 
         # 8. Reactions: electronegativity-driven bond swaps (exothermic)
-        reactions.update(self)
+        if not coarse:
+            reactions.update(self)
 
         # 9. Accretion: heavy inert particles merge into bodies
         accretion.update(self)
 
         # 10. Outgassing: hot bodies release light elements (H, He) back as gas
-        outgassing.update(self)
+        if not coarse:
+            outgassing.update(self)
 
         # 11. Explicit photon transport — thermal emission, propagation,
         #     absorption with real radiation pressure.  No-op if photons
@@ -376,6 +394,7 @@ class World:
             photons.update(self, dt)
 
         self.time += dt
+        self.tiers.after_step(self, base_dt)
 
     # ------------------------------------------------------------------
     # Reflective box — the only containment in the physics, and optional.

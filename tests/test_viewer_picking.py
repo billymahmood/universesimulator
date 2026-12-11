@@ -119,3 +119,21 @@ class TestParticleInfo:
         viewer._selected = 999
         viewer._update_visuals()
         assert viewer._selected is None
+
+
+class TestTimeTierKey:
+    """#10: T cycles the time tier and the HUD title shows it."""
+
+    class _Key:
+        def __init__(self, name):
+            self.key = SimpleNamespace(name=name)
+
+    def test_t_key_cycles_mode(self, viewer):
+        assert viewer.world.tiers.mode == 'auto'
+        for expected in ('fine', 'coarse', 'auto'):
+            viewer._on_key(self._Key('T'))
+            assert viewer.world.tiers.mode == expected
+
+    def test_hud_shows_tier(self, viewer):
+        viewer._update_title()
+        assert 'tier=fine (auto)' in viewer.canvas.title

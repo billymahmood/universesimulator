@@ -78,6 +78,7 @@ def save(world, path) -> None:
         'lineage': {str(k): list(v) for k, v in world._lineage.items()},
         'injector_rng_state': world.injector._rng.bit_generator.state,
         'photons_next_slot': None if world.photons is None else int(world.photons._next_slot),
+        'time_tiers': world.tiers.state_dict(),
         'config': _to_plain(world.cfg),
     }
 
@@ -134,4 +135,5 @@ def load(path):
     # JSON stringified the int keys and turned the tuples into lists.
     world._lineage = {int(k): (int(v[0]), int(v[1])) for k, v in meta['lineage'].items()}
     world.injector._rng.bit_generator.state = meta['injector_rng_state']
+    world.tiers.load_state(meta.get('time_tiers'))     # absent in older snapshots
     return world

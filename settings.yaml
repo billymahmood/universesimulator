@@ -280,3 +280,21 @@ renderer:
   # A receding source appears redder, an approaching source bluer. Set
   # to 0 to disable the redshift effect.
   speed_of_light_sim: 20000.0
+
+time_tiers:
+  # --------------------------------------------------------------------------
+  # Fast-forward through quiet periods (sim/timetiers.py, issue #10).
+  # When nothing is happening — no events, slow particles, nothing within
+  # interaction range of anything else — the sim switches to a coarse step
+  # (up to coarse_dt_factor × time_step) that keeps gravity, bond springs,
+  # accretion and photons but skips short-range forces and chemistry. It
+  # drops back to the fine step before any skipped interaction could fire.
+  # T in the viewer cycles auto → fine → coarse.
+  # --------------------------------------------------------------------------
+  enabled: true
+  coarse_dt_factor: 8.0        # coarse step = up to this × time_step
+  quiet_steps: 5               # consecutive quiet fine steps before going coarse
+  speed_fraction: 0.5          # quiet only if every speed < this × max_velocity
+  accel_eta: 0.5               # coarse dt ≤ accel_eta·√(softening / max |a|)
+  min_speedup: 2.0             # skip coarse mode if the capped step is < this × time_step
+  bond_stretch_fraction: 0.8   # not quiet if a bond is past this × its break length

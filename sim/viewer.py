@@ -50,6 +50,7 @@ Controls (built into vispy TurntableCamera):
   F           → cinematic camera (auto orbit + breathing elevation)
   P           → toggle astronomy palette (stellar colour-temperature)
   S           → save a snapshot to `save_path`
+  T           → cycle time tier: auto → fine → coarse (see sim/timetiers.py)
   Q / Escape  → quit
   Left-click  → inspect particle (click again to deselect)
 """
@@ -716,7 +717,7 @@ class Viewer:
             f'rxns={w.total_reactions}  '
             f'S:{sc["solid"]} L:{sc["liquid"]} G:{sc["gas"]} P:{sc["plasma"]}  '
             f'E={e_total:.2e}{drift}  clamps={w.total_velocity_clamps}  '
-            f't={w.time:.1f}s  fps={self._fps:.0f}  '
+            f't={w.time:.1f}s  tier={w.tiers.label}  fps={self._fps:.0f}  '
             f'speed={self.speed:.1f}x  [{top}]'
             f'{mol_str}{poly_str}'
         )
@@ -757,6 +758,9 @@ class Viewer:
             self._cinematic_t = 0.0
         elif k == 'P':
             self._astronomy_palette = not self._astronomy_palette
+        elif k == 'T':
+            mode = self.world.tiers.cycle_mode()
+            print(f'Time tier: {mode}')
         elif k == 'S':
             self.world.save(self.save_path)
             print(f'Saved world to {self.save_path}')

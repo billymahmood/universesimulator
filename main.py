@@ -96,6 +96,7 @@ def main() -> None:
     print('  F                → cinematic camera (auto orbit)')
     print('  P                → toggle astronomy colour palette')
     print('  S                → save snapshot')
+    print('  T                → time tier: auto → fine → coarse')
     print('  R                → reset camera  |  Q / Esc → quit')
     print('  Left-click       → inspect particle')
     print()

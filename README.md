@@ -141,6 +141,7 @@ All three good-first-issues (#23, #8, #20) are done. For a next step with a cont
 | `F` | Cinematic camera (auto orbit) |
 | `P` | Toggle astronomy palette (Planck colour on cores) |
 | `S` | Save a snapshot (`--save PATH`, default `snapshot.npz`); resume with `--load PATH` |
+| `T` | Cycle the time tier: auto → fine → coarse (fast-forward through quiet periods) |
 | `R` | Reset camera |
 | `Q` / `Escape` | Quit |
 | Left-click | Inspect a particle (composition, bonds, molecule, kind) |
@@ -172,6 +173,7 @@ All parameters live in [`settings.yaml`](settings.yaml) and are documented inlin
 - `injection` — cosmic element abundances (H 74%, He 24%, traces)
 - `renderer` — illumination, extinction, Doppler/Hubble redshift, exposure
 - `photons` — explicit radiation transport
+- `time_tiers` — fast-forward through quiet periods with a coarse step (see [`sim/timetiers.py`](sim/timetiers.py))
 - `physics` calibration scales — see [PHILOSOPHY.md](PHILOSOPHY.md) for which constants are derived vs measured vs calibrated
 
 ## Performance
