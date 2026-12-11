@@ -966,6 +966,12 @@ class Viewer:
                 comp_str = ' '.join(f'{s}:{f*100:.0f}%' for s, f in top)
                 lines.append(f'comp:  {comp_str}')
 
+        # Lineage (#23) — only shown when the ancestry has structure.
+        depth  = w.ancestry_depth(i)
+        n_desc = len(w.descendants(i))
+        if depth or n_desc:
+            lines.append(f'lineage: depth={depth} descendants={n_desc}')
+
         # Molecule membership — if this atom is part of a bonded cluster,
         # show the formula and (where known) the common name.
         if w.bond_counts[i] > 0:

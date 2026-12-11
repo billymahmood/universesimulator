@@ -58,6 +58,20 @@ class World:
         # material; for a fusion product it resets to the product nucleus.
         # Drives Phase-3 planetary differentiation rendering.
         self.composition = np.zeros((cap, len(ELEMENTS_LIST)), dtype=np.float64)
+        # Lineage (#23). Slot indices are recycled by swap-with-last, so
+        # ancestry is keyed on a stable per-particle uid instead:
+        #   uids[i]       unique id of the particle in slot i (never reused)
+        #   parent_ids[i] uid of its parent, or -1 (primordial / injected)
+        #   second_parent_ids[i] uid of the other reactant for two-body
+        #                 births (fusion / accretion), else -1
+        # _lineage maps uid -> (parent uid, second parent uid) for every
+        # particle born with a parent, and outlives the particles so chains
+        # can be walked through ancestors that have since been removed.
+        self.uids              = np.zeros(cap, dtype=np.int64)
+        self.parent_ids        = np.full(cap, -1, dtype=np.int64)
+        self.second_parent_ids = np.full(cap, -1, dtype=np.int64)
+        self._next_uid: int = 0
+        self._lineage: dict[int, tuple[int, int]] = {}
 
         self._cap = cap
         self.n: int = 0
@@ -73,6 +87,7 @@ class World:
         self.total_outgassing:      int = 0     # atoms released from hot bodies
         self.total_photons_emitted: int = 0     # thermal photons spawned
         self.total_photons_absorbed: int = 0    # photons captured by matter
+        self.total_births:          int = 0     # particles born with a parent (fusion / accretion / outgassing)
         self.total_velocity_clamps: int = 0    # diagnostics: each clamp breaks momentum conservation
 
         # Deferred injection accumulator (fractional particles)
@@ -121,13 +136,19 @@ class World:
         self.bond_counts = _ext1(self.bond_counts)
         self.ionized     = _ext1(self.ionized)
         self.composition = _extN(self.composition)
+        self.uids        = _ext1(self.uids)
+        self.parent_ids  = _ext1(self.parent_ids)
+        self.second_parent_ids = _ext1(self.second_parent_ids)
         self._cap = new_cap
 
     # ------------------------------------------------------------------
     # Particle management
     # ------------------------------------------------------------------
 
-    def add_particle(self, element: Element, pos: np.ndarray, vel: np.ndarray) -> int:
+    def add_particle(self, element: Element, pos: np.ndarray, vel: np.ndarray,
+                     parent_id: int = -1, second_parent_id: int = -1) -> int:
+        """Add a particle. `parent_id` / `second_parent_id` are parent uids
+        (-1 = none); a second parent is only recorded alongside a first."""
         if self.n >= self._cap:
             self._grow()
         i = self.n
@@ -142,6 +163,16 @@ class World:
         # Composition starts as pure of this element
         self.composition[i, :]       = 0.0
         self.composition[i, SYMBOL_TO_ID[element.symbol]] = element.mass
+        uid = self._next_uid
+        self._next_uid += 1
+        parent_id = int(parent_id)
+        second_parent_id = int(second_parent_id) if parent_id >= 0 else -1
+        self.uids[i]              = uid
+        self.parent_ids[i]        = parent_id
+        self.second_parent_ids[i] = second_parent_id
+        if parent_id >= 0:
+            self._lineage[uid] = (parent_id, second_parent_id)
+            self.total_births += 1
         self.n += 1
         self.total_injected += 1
         return i
@@ -169,11 +200,50 @@ class World:
             self.bond_counts[i] = self.bond_counts[last]
             self.ionized[i]     = self.ionized[last]
             self.composition[i] = self.composition[last]
+            self.uids[i]        = self.uids[last]
+            self.parent_ids[i]  = self.parent_ids[last]
+            self.second_parent_ids[i] = self.second_parent_ids[last]
             for b in self.bonds:
                 if b.i == last: b.i = i
                 if b.j == last: b.j = i
 
         self.n -= 1
+
+    # ------------------------------------------------------------------
+    # Lineage helpers (all return uids, since ancestors may no longer exist)
+    # ------------------------------------------------------------------
+
+    def lineage_chain(self, i: int) -> list[int]:
+        """Uids from particle i back to its primordial ancestor, self first.
+        Follows the primary parent only; second parents are side branches."""
+        uid = int(self.uids[i])
+        chain = [uid]
+        while uid in self._lineage:
+            uid = self._lineage[uid][0]
+            chain.append(uid)
+        return chain
+
+    def ancestry_depth(self, i: int) -> int:
+        return len(self.lineage_chain(i)) - 1
+
+    def descendants(self, i: int) -> set[int]:
+        """Uids of all living particles descended from particle i, through
+        either parent."""
+        target = int(self.uids[i])
+        out: set[int] = set()
+        for k in np.flatnonzero(self.parent_ids[:self.n] >= 0):
+            stack = [int(self.parent_ids[k]), int(self.second_parent_ids[k])]
+            seen: set[int] = set()
+            while stack:
+                uid = stack.pop()
+                if uid < 0 or uid in seen:
+                    continue
+                if uid == target:
+                    out.add(int(self.uids[k]))
+                    break
+                seen.add(uid)
+                stack.extend(self._lineage.get(uid, ()))
+        return out
 
     # ------------------------------------------------------------------
     # Element helpers

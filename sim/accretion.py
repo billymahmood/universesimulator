@@ -113,11 +113,17 @@ def update(world) -> None:
         # Sum the compositions BEFORE remove_particle scrambles indices.
         merged_comp = world.composition[i] + world.composition[j]
 
+        # Lineage: the merged body descends from the more massive reactant;
+        # the other is recorded as the second parent.
+        p, q = (i, j) if m_i >= m_j else (j, i)
+        parent_uid, second_uid = int(world.uids[p]), int(world.uids[q])
+
         a, b = (i, j) if i < j else (j, i)
         world.remove_particle(b)
         world.remove_particle(a)
 
-        new_idx = world.add_particle(dominant_elem, com_pos, com_vel)
+        new_idx = world.add_particle(dominant_elem, com_pos, com_vel, parent_id=parent_uid,
+                                     second_parent_id=second_uid)
         world.masses[new_idx]       = m_total
         world.composition[new_idx]  = merged_comp     # real element-by-element history
         world.total_accretions += 1

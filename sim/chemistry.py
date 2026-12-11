@@ -349,12 +349,19 @@ def _fuse(world) -> None:
 
         fusion_sites.append(com_pos.copy())
 
+        # Lineage: the product descends from whichever reactant carried
+        # more nucleons (the heavier nucleus "wins"); ties go to i.
+        # The other reactant is recorded as the second parent.
+        p, q = (i, j) if world.element_of(i).A >= world.element_of(j).A else (j, i)
+        parent_uid, second_uid = int(world.uids[p]), int(world.uids[q])
+
         a, b = (i, j) if i < j else (j, i)
         world.remove_particle(b)
         world.remove_particle(a)
 
         prod_elem = ELEMENTS[product_sym]
-        new_idx   = world.add_particle(prod_elem, com_pos, com_vel)
+        new_idx   = world.add_particle(prod_elem, com_pos, com_vel, parent_id=parent_uid,
+                                       second_parent_id=second_uid)
         world.total_fusions += 1
         world.masses[new_idx] = m_total   # conserve mass
         # Composition: fusion is a nuclear rebirth — the product is *pure*

@@ -133,5 +133,6 @@ def update(world) -> None:
         world.composition[body_idx, elem_id] -= elem.mass
         world.masses[body_idx]               -= elem.mass
 
-        world.add_particle(elem, emit_pos.copy(), emit_vel.copy())
+        world.add_particle(elem, emit_pos.copy(), emit_vel.copy(),
+                           parent_id=int(world.uids[body_idx]))
         world.total_outgassing += 1
