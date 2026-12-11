@@ -160,3 +160,26 @@ class TestCMBBackground:
         from sim.viewer import cmb_background_rgba
         expected = cmb_background_rgba(viewer.cfg.renderer)
         np.testing.assert_allclose(viewer.canvas.bgcolor.rgba, expected, atol=1e-6)
+
+
+class TestPhotonRendering:
+    """#18: live photons are drawn in their wavelength's colour."""
+
+    def test_photons_coloured_by_wavelength(self, viewer_cfg):
+        from sim import photons as ph
+        viewer_cfg.photons = SimpleNamespace(speed_of_light_sim=20000.0, emission_rate_scale=0.0,
+                                             absorption_cross_section=0.0, energy_per_photon=1.0,
+                                             cull_distance=1e9, capacity=10)
+        w = World(viewer_cfg)
+        w.add_particle(ELEMENTS['H'], np.zeros(3), np.zeros(3))
+        w.photons.emit_one(np.zeros(3), np.array([1.0, 0, 0]), wavelength_nm=650.0)
+        w.photons.emit_one(np.zeros(3), np.array([0, 1.0, 0]), wavelength_nm=121.6)
+        v = Viewer(w, viewer_cfg)
+        try:
+            pos, rgba = v._photon_rgba()
+            assert len(pos) == 2
+            assert rgba[0, 0] > rgba[0, 2] and rgba[0, 3] > 0.1     # red and visible
+            assert rgba[1, 3] < 1e-3                                # UV invisible
+            v._update_visuals()
+        finally:
+            v.canvas.close()

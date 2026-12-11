@@ -22,7 +22,7 @@ _PARTICLE_ARRAYS = (
     'elem_ids', 'bond_counts', 'ionized', 'composition',
     'uids', 'parent_ids', 'second_parent_ids',
 )
-_PHOTON_ARRAYS = ('positions', 'directions', 'energies', 'alive', 'emitter')
+_PHOTON_ARRAYS = ('positions', 'directions', 'energies', 'wavelengths', 'alive', 'emitter')
 
 
 def _to_plain(obj):
@@ -123,7 +123,8 @@ def load(path):
 
         if world.photons is not None and meta['photons_next_slot'] is not None:
             for name in _PHOTON_ARRAYS:
-                getattr(world.photons, name)[:] = data[f'photon_{name}']
+                if f'photon_{name}' in data:          # wavelengths are absent before #18
+                    getattr(world.photons, name)[:] = data[f'photon_{name}']
             world.photons._next_slot = int(meta['photons_next_slot'])
 
         if 'injector_seeds' in data:

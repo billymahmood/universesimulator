@@ -80,7 +80,7 @@ If you want to contribute toward Phase 6: pick whichever of #13 / #14 / #15 / #2
 
 ### Where to start (full priority order for contributors)
 
-All 11 open issues, ranked (done so far: #23 lineage, #8 save/load, #9 presets, #20 photon-photon). Pick from the top tier if it's available; drop down a tier if those are claimed or if the scope/effort doesn't match what you can commit.
+All open issues, ranked (done so far: #23 lineage, #8 save/load, #9 presets, #20 photon-photon, #10 time tiers, #18 wavelengths). Pick from the top tier if it's available; drop down a tier if those are claimed or if the scope/effort doesn't match what you can commit.
 
 **Tier 1 — Critical path to Phase 6 (highest leverage on the project's main goal)**
 
@@ -100,7 +100,7 @@ Doesn't block Phase 6 but improves the project. Tagged [`effort-small`](https://
 
 | Issue | Effort | Why it's useful |
 |---|---|---|
-| [#18 Wavelength tracking on photons](https://github.com/billymahmood/universesimulator/issues/18) | 3–4 weeks | Extends the photon module — opens up spectral lines. |
+| ✓ [#18 Wavelength tracking on photons](https://github.com/billymahmood/universesimulator/issues/18) | – | **Done.** Planck-sampled wavelengths, Doppler shift, photons drawn in their true colour. Atomic lines follow with #13. |
 | ✓ [#8 Save / load world state](https://github.com/billymahmood/universesimulator/issues/8) | – | **Done.** `--save` / `--load` and the `S` key. |
 | ✓ [#9 Scenario presets](https://github.com/billymahmood/universesimulator/issues/9) | – | **Done.** See [Presets](#presets). |
 | ✓ [#20 Photon-photon interactions](https://github.com/billymahmood/universesimulator/issues/20) | – | **Done.** Documented as negligible in `sim/photons.py`; pair production deferred until #13 and #18. |
@@ -115,12 +115,12 @@ Pick if you have a specific demo or visual you want to see.
 | [#17 Volumetric ray-marching](https://github.com/billymahmood/universesimulator/issues/17) | 4–8 weeks | Cosmology-quality gas rendering. |
 | [#19 Compton + Rayleigh scattering](https://github.com/billymahmood/universesimulator/issues/19) | 3–5 weeks | Explains why the sky is blue; needs #18 first. |
 | [#21 Wavelength-dependent cross-sections](https://github.com/billymahmood/universesimulator/issues/21) | 3–5 weeks | Real ISM reddening, Strömgren spheres; needs #18 first. |
-| [#10 Time tiers](https://github.com/billymahmood/universesimulator/issues/10) | 1–2 weeks | Fast-forward through quiet periods of the sim. |
-| [#12 Photorealistic rendering umbrella](https://github.com/billymahmood/universesimulator/issues/12) | – | Tracks #18-21; 6/8 sub-tasks already done. |
+| ✓ [#10 Time tiers](https://github.com/billymahmood/universesimulator/issues/10) | – | **Done.** Coarse steps through quiet periods; `T` key. |
+| [#12 Photorealistic rendering umbrella](https://github.com/billymahmood/universesimulator/issues/12) | – | 6/8 sub-tasks done (the CMB background was the sixth); lensing (#16) and volumetric gas (#17) remain. |
 
 **Good first issues (small, clear scope, low risk)**
 
-All three good-first-issues (#23, #8, #20) are done. For a next step with a contained scope, [#10 Time tiers](https://github.com/billymahmood/universesimulator/issues/10) (1–2 weeks) touches only the step loop.
+All three good-first-issues (#23, #8, #20) are done. With #18 in, [#19 scattering](https://github.com/billymahmood/universesimulator/issues/19) and [#21 wavelength-dependent absorption](https://github.com/billymahmood/universesimulator/issues/21) are unblocked.
 
 **How to claim a task**
 

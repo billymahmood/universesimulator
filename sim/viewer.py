@@ -65,6 +65,7 @@ from vispy.scene import visuals
 from vispy.visuals.transforms import STTransform
 
 from sim.diagnostics import kinetic_energy, gravitational_pe, linear_momentum
+from sim import spectra
 from sim.elements import ELEMENTS_LIST
 from sim.extinction import compute_visibility, per_particle_optical_depth
 from sim.illumination import compute_received_rgb_flux
@@ -113,6 +114,7 @@ _COLOUR_PLASMA = np.array([0.70, 0.85, 1.00], dtype=np.float32)   # ionised: blu
 # Halo size scaling — base halo is a small fixed fraction of the particle
 # size; the bulk of the halo extent is driven by the T² Stefan-Boltzmann
 # perceptual-radius scaling.
+_PHOTON_SIZE_PX      = 3.0     # live photons are drawn as small points (#18)
 _HALO_BASE_SIZE_MUL  = 1.8     # cool particle halo as multiple of core size
 _HALO_RADIATION_GAIN = 6.0     # extra halo radius per (T/T_ref)² unit
 _HALO_INNER_ALPHA    = 0.45    # inner halo opacity (cool floor)
@@ -197,6 +199,19 @@ class Viewer:
         self.markers_core = visuals.Markers(parent=self.view.scene)
         self.markers_core.antialias = 1
         self.markers_core.order = 1                # in front of the body marker
+
+        # ---- photons (#18) ----------------------------------------------
+        # Each live photon is drawn as a small point in the colour of its
+        # wavelength (CIE 1931 → sRGB). Ultraviolet and infrared photons are
+        # invisible, as they would be to a real eye or camera.
+        self.markers_photons = visuals.Markers(parent=self.view.scene)
+        self.markers_photons.antialias = 1
+        self.markers_photons.set_gl_state(
+            'translucent', blend=True,
+            blend_func=('src_alpha', 'one'),
+            depth_test=False,
+        )
+        self.markers_photons.order = 2
 
         # ---- primary markers (opaque cores) ------------------------------
         self.markers = visuals.Markers(parent=self.view.scene)
@@ -289,10 +304,25 @@ class Viewer:
     # Update vispy visuals from world state
     # ------------------------------------------------------------------
 
+    def _photon_rgba(self) -> tuple[np.ndarray, np.ndarray]:
+        """Positions and wavelength colours of live photons (#18)."""
+        ph = self.world.photons
+        if ph is None or not ph.alive.any():
+            return np.zeros((1, 3), dtype=np.float32), np.zeros((1, 4), dtype=np.float32)
+        idx = np.flatnonzero(ph.alive)
+        rgba = np.zeros((len(idx), 4), dtype=np.float32)
+        rgba[:, :3] = spectra.wavelength_rgb(ph.wavelengths[idx])
+        rgba[:, 3] = rgba[:, :3].max(axis=1)        # invisible outside 380–780 nm
+        return ph.positions[idx].astype(np.float32), rgba
+
     def _update_visuals(self) -> None:
         w   = self.world
         n   = w.n
         cfg = self.cfg.renderer
+
+        ph_pos, ph_rgba = self._photon_rgba()
+        self.markers_photons.set_data(pos=ph_pos, face_color=ph_rgba,
+                                      size=_PHOTON_SIZE_PX, edge_width=0)
 
         if n == 0:
             self._selected = None

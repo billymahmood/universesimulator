@@ -101,8 +101,10 @@ class World:
         # cfg.photons is absent; otherwise pre-allocate the photon buffer.
         photon_cfg = getattr(cfg, 'photons', None)
         if photon_cfg is not None and float(getattr(photon_cfg, 'speed_of_light_sim', 0.0)) > 0:
+            thermal_cfg = getattr(cfg, 'thermal', None)
             self.photons: photons.PhotonState | None = photons.PhotonState(
                 capacity=int(getattr(photon_cfg, 'capacity', 5000)),
+                energy_per_ev=float(getattr(thermal_cfg, 'ionization_energy_scale', 1.0) or 1.0),
             )
         else:
             self.photons = None

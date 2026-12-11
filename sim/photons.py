@@ -19,9 +19,25 @@ What this *does* model
   - Finite light-travel time across the simulation volume
   - Energy redistribution via photons rather than instantaneous impulses
 
+Wavelengths (issue #18)
+-----------------------
+Every photon also carries a wavelength (nm). A thermal photon's
+wavelength is drawn from the Planck spectrum at its emitter's temperature
+(sim/spectra.py), then Doppler-shifted by the emitter's motion along the
+emission direction to first order, λ_lab = λ_rest · (1 − v·d̂ / c):
+receding emitters redden, approaching ones blue. Cosmological redshift
+needs nothing extra: the Hubble flow is part of the emitter's velocity.
+
+Each sim photon is an equal-energy packet (Lucy 1999): ``energies`` is
+the packet energy that drives radiation pressure (set by
+``energy_per_photon``), and the wavelength is the colour of the light it
+carries. When only one is given to ``emit_one`` the other follows from
+E = hc/λ, using thermal.ionization_energy_scale (sim energy per eV) — the
+simulator's single eV ↔ sim-energy calibration.
+
 What this does NOT model (deliberately deferred)
 ------------------------------------------------
-  - Wavelength / spectrum — each photon carries only an energy scalar
+  - Atomic line emission — needs explicit electrons (#13)
   - Compton & Rayleigh scattering — only absorption (capture)
   - Photon-photon interactions — real, but negligible here (see below)
   - Wavelength-dependent cross-sections — uniform geometric capture
@@ -66,6 +82,8 @@ Chapter 1 (radiative transfer equation, geometric-optics limit).
 from __future__ import annotations
 import numpy as np
 
+from sim import spectra
+
 
 class PhotonState:
     """Pre-allocated arrays for the live photon population.
@@ -75,11 +93,14 @@ class PhotonState:
     emissions overwrite the oldest entry (FIFO eviction).
     """
 
-    def __init__(self, capacity: int = 5000):
+    def __init__(self, capacity: int = 5000, energy_per_ev: float = 1.0):
         self.cap = int(capacity)
+        # sim energy per eV, used to convert between packet energy and λ
+        self.energy_per_ev = float(energy_per_ev)
         self.positions  = np.zeros((self.cap, 3), dtype=np.float64)
         self.directions = np.zeros((self.cap, 3), dtype=np.float64)
         self.energies   = np.zeros(self.cap,       dtype=np.float64)
+        self.wavelengths = np.zeros(self.cap,      dtype=np.float64)   # nm
         self.alive      = np.zeros(self.cap,       dtype=bool)
         # Index of the particle that emitted this photon (−1 if injected
         # manually / unknown).  Used to prevent the emitter from immediately
@@ -92,9 +113,20 @@ class PhotonState:
     def n_alive(self) -> int:
         return int(self.alive.sum())
 
-    def emit_one(self, position: np.ndarray, direction: np.ndarray, energy: float,
-                 emitter_idx: int = -1) -> int:
-        """Place a single photon in the buffer; returns the slot index."""
+    def emit_one(self, position: np.ndarray, direction: np.ndarray,
+                 energy: float | None = None, emitter_idx: int = -1,
+                 wavelength_nm: float | None = None) -> int:
+        """Place a single photon in the buffer; returns the slot index.
+
+        Give ``energy`` (sim units), ``wavelength_nm``, or both. A missing
+        one is derived from the other with E = hc/λ.
+        """
+        if energy is None and wavelength_nm is None:
+            raise ValueError('emit_one needs an energy or a wavelength')
+        if energy is None:
+            energy = float(spectra.energy_ev(wavelength_nm)) * self.energy_per_ev
+        if wavelength_nm is None:
+            wavelength_nm = float(spectra.wavelength_nm(energy / self.energy_per_ev))
         idx = self._next_slot
         norm = float(np.linalg.norm(direction))
         if norm < 1e-12:
@@ -102,6 +134,7 @@ class PhotonState:
         self.positions[idx]  = position
         self.directions[idx] = direction / norm
         self.energies[idx]   = energy
+        self.wavelengths[idx] = wavelength_nm
         self.alive[idx]      = True
         self.emitter[idx]    = int(emitter_idx)
         self._next_slot = (idx + 1) % self.cap
@@ -158,15 +191,23 @@ def update(world, dt: float) -> None:
         emit_mask = random_uniforms < p_emit
         emit_idx  = np.where(emit_mask)[0]
 
-        for i in emit_idx:
+        # Planck-sampled rest-frame wavelengths, one per emission. Drawn from
+        # a separate generator so the direction stream above is unchanged.
+        wl_rng  = np.random.default_rng(int(world.time * 1e6) + 11)
+        rest_wl = spectra.sample_blackbody_nm(np.maximum(T_K[emit_idx], 1.0), wl_rng)
+
+        for k, i in enumerate(emit_idx):
             # Random emission direction (isotropic)
             d = rng.standard_normal(3)
             d_norm = float(np.linalg.norm(d))
             if d_norm < 1e-12:
                 continue
             d /= d_norm
+            # First-order Doppler: emitter moving along d → shorter λ.
+            beta = float(np.dot(world.velocities[i], d)) / speed_c
             slot = world.photons.emit_one(
                 world.positions[i], d, energy_per_photon, emitter_idx=int(i),
+                wavelength_nm=float(rest_wl[k]) * (1.0 - beta),
             )
             if slot < 0:
                 continue
