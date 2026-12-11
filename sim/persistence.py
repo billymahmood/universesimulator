@@ -15,12 +15,14 @@ import numpy as np
 
 from sim.particle import Bond
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2          # v2 (#13): bound_electrons + excitation arrays
+_READABLE_VERSIONS = (1, 2)
 
 _PARTICLE_ARRAYS = (
     'positions', 'velocities', 'forces_cur', 'forces_prev', 'masses',
     'elem_ids', 'bond_counts', 'ionized', 'composition',
     'uids', 'parent_ids', 'second_parent_ids',
+    'bound_electrons', 'excitation',
 )
 _PHOTON_ARRAYS = ('positions', 'directions', 'energies', 'wavelengths', 'alive', 'emitter')
 
@@ -95,7 +97,7 @@ def load(path):
     with open(json_path, 'r') as f:
         meta = json.load(f)
     version = meta.get('schema_version')
-    if version != SCHEMA_VERSION:
+    if version not in _READABLE_VERSIONS:
         raise ValueError(
             f'snapshot schema v{version}, this build expects v{SCHEMA_VERSION}'
         )
@@ -107,7 +109,15 @@ def load(path):
 
     with np.load(npz_path) as data:
         for name in _PARTICLE_ARRAYS:
-            getattr(world, name)[:n] = data[name]
+            if name in data:
+                getattr(world, name)[:n] = data[name]
+        if 'bound_electrons' not in data:
+            # v1 snapshot: atoms in their ground state, one electron short if
+            # they were flagged ionised.
+            from sim.elements import ELEMENTS_LIST
+            z = np.array([ELEMENTS_LIST[e].Z for e in world.elem_ids[:n]], dtype=np.int16)
+            world.bound_electrons[:n] = z - world.ionized[:n].astype(np.int16)
+            world.excitation[:n] = 0
         world.n = n
         world.time        = float(data['time'])
         world._inject_acc = float(data['inject_acc'])

@@ -14,7 +14,8 @@ Auto mode drops into coarse after ``quiet_steps`` consecutive quiet fine
 steps, and returns to fine the moment the world stops being quiet. A step
 is quiet when:
 
-  1. no fusion, bond formation, reaction, accretion or outgassing happened;
+  1. no fusion, bond formation, reaction, accretion, outgassing, collisional
+     ionisation / excitation or recombination happened;
   2. the fastest particle is below ``speed_fraction`` × physics.max_velocity;
   3. the coarse step, capped by the standard N-body accuracy criterion
      dt ≤ accel_eta·√(softening / |a|max), is still ≥ ``min_speedup`` × dt;
@@ -48,7 +49,8 @@ MODES = ('auto', 'fine', 'coarse')
 # Counters that mark activity. All of them stay frozen in coarse mode except
 # accretion, which still runs (and still counts as activity if it fires).
 _EVENT_COUNTERS = ('total_fusions', 'total_bonds_formed', 'total_reactions',
-                   'total_accretions', 'total_outgassing')
+                   'total_accretions', 'total_outgassing',
+                   'total_ionizations', 'total_recombinations', 'total_excitations')
 
 _DEFAULTS = dict(
     enabled=False,

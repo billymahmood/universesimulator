@@ -44,13 +44,12 @@ thermal:
   # scale below converts eV into the simulation's KE units; it exists only
   # because the sim runs in a custom time scaling.  With consistent SI units
   # it would vanish.
-  # An atom ionises when KE > IE(element) × ionization_energy_scale, breaks
-  # its bonds, cannot reform any, and repels other ions more strongly.
-  # Hysteresis: an ionised atom recombines once KE drops below
-  # recombination_fraction × its own ionization threshold.
+  # It also fixes the sim time unit (1 sim-second ≈ 19.5 fs at 36770), which
+  # sim/electrons.py uses to convert real transition and recombination rates.
+  # Ionised atoms (see the electrons block) break their bonds, cannot reform
+  # any, and repel other ions more strongly.
   # --------------------------------------------------------------------------
   ionization_energy_scale: 36770.0   # sim KE per 1 eV of ionization energy
-  recombination_fraction:  0.2       # recombine when KE < fraction × IE_threshold
   plasma_repulsion_factor: 2.0       # extra multiplier on thermal pressure for ion-ion pairs
 
 chemistry:
@@ -280,6 +279,17 @@ renderer:
   # A receding source appears redder, an approaching source bluer. Set
   # to 0 to disable the redshift effect.
   speed_of_light_sim: 20000.0
+
+electrons:
+  # --------------------------------------------------------------------------
+  # Electrons as quantised per-atom states (sim/electrons.py, issue #13).
+  # Collisions ionise and excite atoms using NIST ionisation energies; excited
+  # hydrogen relaxes with NIST Einstein A rates and emits real line photons;
+  # ions recombine (radiative case-B + three-body) with the free-electron gas.
+  # --------------------------------------------------------------------------
+  radiative_rate_scale: 1.0      # multiplies radiative rates; 1.0 = real lifetimes (Lyman-α ≈ 4e6 steps)
+  collision_radius_factor: 2.0   # pairs closer than this × (rc_i + rc_j) collide (same reach as fusion)
+  density_radius: 300.0          # SU; neighbourhood used for the local electron density and temperature
 
 time_tiers:
   # --------------------------------------------------------------------------

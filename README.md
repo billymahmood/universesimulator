@@ -173,6 +173,7 @@ All parameters live in [`settings.yaml`](settings.yaml) and are documented inlin
 - `injection` — cosmic element abundances (H 74%, He 24%, traces)
 - `renderer` — illumination, extinction, Doppler/Hubble redshift, exposure
 - `photons` — explicit radiation transport
+- `electrons` — collisional ionisation and excitation, recombination and hydrogen line emission (see [`sim/electrons.py`](sim/electrons.py) and [the #13 design](docs/design/13-explicit-electrons.md))
 - `time_tiers` — fast-forward through quiet periods with a coarse step (see [`sim/timetiers.py`](sim/timetiers.py))
 - `physics` calibration scales — see [PHILOSOPHY.md](PHILOSOPHY.md) for which constants are derived vs measured vs calibrated
 

@@ -183,3 +183,16 @@ class TestPhotonRendering:
             v._update_visuals()
         finally:
             v.canvas.close()
+
+
+class TestElectronInspect:
+    """#13 phase A: the inspect panel shows charge and H excitation."""
+
+    def test_neutral_ground_atom_shows_no_electron_line(self, viewer):
+        assert 'electrons:' not in viewer._particle_info(0)
+
+    def test_ion_and_excited_h_are_shown(self, viewer):
+        viewer.world.bound_electrons[1] = 24          # Fe²⁺
+        assert 'electrons: 24/26  charge: +2' in viewer._particle_info(1)
+        viewer.world.excitation[0] = 2                # H at n = 3
+        assert 'level: n=3' in viewer._particle_info(0)

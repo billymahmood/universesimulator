@@ -121,5 +121,32 @@ def test_schema_mismatch_raises(cfg, tmp_path):
     meta = json.loads(meta_path.read_text())
     meta['schema_version'] = 99
     meta_path.write_text(json.dumps(meta))
-    with pytest.raises(ValueError, match=r'snapshot schema v99, this build expects v1'):
+    with pytest.raises(ValueError, match=r'snapshot schema v99, this build expects v2'):
         World.load(path)
+
+
+def test_v1_snapshot_migrates_to_ground_state_electrons(cfg, tmp_path):
+    """Pre-#13 snapshots have no electron arrays: atoms load neutral, or one
+    electron short where the old ionised flag was set."""
+    w = World(cfg)
+    _run(w, 30)
+    assert w.n >= 2
+    path = tmp_path / 'w.npz'
+    w.save(path)
+    meta_path = path.with_suffix('.json')
+    meta = json.loads(meta_path.read_text())
+    meta['schema_version'] = 1
+    meta_path.write_text(json.dumps(meta))
+    with np.load(path) as data:
+        arrays = {k: data[k] for k in data.files if k not in ('bound_electrons', 'excitation')}
+    arrays['ionized'] = arrays['ionized'].copy()
+    arrays['ionized'][0] = True
+    with open(path, 'wb') as f:
+        np.savez(f, **arrays)
+    loaded = World.load(path)
+    from sim.elements import ELEMENTS_LIST
+    z0 = ELEMENTS_LIST[loaded.elem_ids[0]].Z
+    assert loaded.bound_electrons[0] == z0 - 1
+    for k in range(1, loaded.n):
+        assert loaded.bound_electrons[k] == ELEMENTS_LIST[loaded.elem_ids[k]].Z
+    assert (loaded.excitation[:loaded.n] == 0).all()

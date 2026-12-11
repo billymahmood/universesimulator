@@ -26,10 +26,10 @@ rather than accrete into rocky bodies.
 from __future__ import annotations
 import numpy as np
 
-from sim import physics, chemistry, accretion, reactions, outgassing, photons, scenarios
+from sim import physics, chemistry, accretion, reactions, outgassing, photons, scenarios, electrons
 from sim.timetiers import TierController
 from sim.elements import (
-    ELEMENTS_LIST, SYMBOL_TO_ID, Element, IONIZATION_ENERGIES_EV,
+    ELEMENTS_LIST, SYMBOL_TO_ID, Element,
 )
 from sim.injector import Injector
 from sim.particle import Bond
@@ -52,7 +52,10 @@ class World:
         self.masses      = np.zeros(cap,       dtype=np.float64)
         self.elem_ids    = np.zeros(cap,       dtype=np.int32)   # index into ELEMENTS_LIST
         self.bond_counts = np.zeros(cap,       dtype=np.int32)
-        self.ionized     = np.zeros(cap,       dtype=bool)       # plasma flag
+        self.ionized     = np.zeros(cap,       dtype=bool)       # derived: charge > 0
+        # Electron state (#13, sim/electrons.py). Neutral atom: bound = Z.
+        self.bound_electrons = np.zeros(cap,   dtype=np.int16)
+        self.excitation      = np.zeros(cap,   dtype=np.int8)    # H: level n = 1 + excitation
         # Per-particle composition history: how much mass of each element
         # this body has accreted. For a freshly injected atom this is just
         # its own element. For an accreted body it grows as it absorbs more
@@ -89,6 +92,10 @@ class World:
         self.total_photons_emitted: int = 0     # thermal photons spawned
         self.total_photons_absorbed: int = 0    # photons captured by matter
         self.total_births:          int = 0     # particles born with a parent (fusion / accretion / outgassing)
+        self.total_ionizations:     int = 0     # electrons freed by collisions
+        self.total_recombinations:  int = 0     # electrons recaptured from the gas
+        self.total_excitations:     int = 0     # collisional H excitations
+        self.total_line_photons:    int = 0     # photons from electron transitions
         self.total_velocity_clamps: int = 0    # diagnostics: each clamp breaks momentum conservation
 
         # Deferred injection accumulator (fractional particles)
@@ -144,6 +151,8 @@ class World:
         self.elem_ids    = _ext1(self.elem_ids)
         self.bond_counts = _ext1(self.bond_counts)
         self.ionized     = _ext1(self.ionized)
+        self.bound_electrons = _ext1(self.bound_electrons)
+        self.excitation  = _ext1(self.excitation)
         self.composition = _extN(self.composition)
         self.uids        = _ext1(self.uids)
         self.parent_ids  = _ext1(self.parent_ids)
@@ -169,6 +178,8 @@ class World:
         self.elem_ids[i]    = SYMBOL_TO_ID[element.symbol]
         self.bond_counts[i] = 0
         self.ionized[i]     = False
+        self.bound_electrons[i] = element.Z      # born neutral, ground state
+        self.excitation[i]  = 0
         # Composition starts as pure of this element
         self.composition[i, :]       = 0.0
         self.composition[i, SYMBOL_TO_ID[element.symbol]] = element.mass
@@ -208,6 +219,8 @@ class World:
             self.elem_ids[i]    = self.elem_ids[last]
             self.bond_counts[i] = self.bond_counts[last]
             self.ionized[i]     = self.ionized[last]
+            self.bound_electrons[i] = self.bound_electrons[last]
+            self.excitation[i]  = self.excitation[last]
             self.composition[i] = self.composition[last]
             self.uids[i]        = self.uids[last]
             self.parent_ids[i]  = self.parent_ids[last]
@@ -370,9 +383,10 @@ class World:
         # 5b. Optional reflective box (cfg.boundary, off by default)
         self._apply_boundary()
 
-        # 6. Ionisation flag update (must precede chemistry so ionised
+        # 6. Electrons: collisional ionisation / excitation, radiative
+        #    relaxation, recombination (must precede chemistry so ionised
         #    atoms drop their bonds this step)
-        self._update_ionization()
+        electrons.update(self, dt)
 
         # 7. Chemistry: bonds + fusion + radiation kicks
         if not coarse:
@@ -421,45 +435,3 @@ class World:
                 vel[out] = -vel[out]
         np.clip(pos, -L, L, out=pos)    # a particle more than 2L out lands on the wall
 
-    # ------------------------------------------------------------------
-    # Ionisation — per-element thresholds from real first-IE data
-    # ------------------------------------------------------------------
-    # A particle is flagged ionised when its kinetic energy exceeds its
-    # element's measured first ionization energy (NIST), scaled by a single
-    # unit-conversion factor (eV → sim KE) set in settings.yaml. Recombination
-    # uses hysteresis: an ionised atom stays ionised until its KE drops below
-    # recombination_fraction × its ionization threshold.
-    #
-    # Why this is real physics:
-    #   - The relative difficulty of ionising different elements is determined
-    #     entirely by their measured first-IE values (NIST). Hydrogen ionises
-    #     at 13.598 eV, helium at 24.587 eV — He is genuinely ~1.8× harder.
-    #   - Only one calibration constant remains (the eV→sim-KE conversion),
-    #     and it exists only because the simulation runs in a custom time
-    #     scaling. With consistent SI units it would vanish.
-    # ------------------------------------------------------------------
-
-    def _update_ionization(self) -> None:
-        cfg = getattr(self.cfg, 'thermal', None)
-        if cfg is None:
-            return
-        scale    = float(getattr(cfg, 'ionization_energy_scale', 0.0))
-        recomb_f = float(getattr(cfg, 'recombination_fraction',  0.0))
-        if scale <= 0.0:
-            return
-
-        n = self.n
-        if n == 0:
-            return
-
-        ke = 0.5 * self.masses[:n] * np.sum(self.velocities[:n] ** 2, axis=1)
-
-        # Per-particle ionization thresholds from real measured IE data
-        ion_e_ev      = IONIZATION_ENERGIES_EV[self.elem_ids[:n]]
-        ion_thresh    = ion_e_ev * scale
-        recomb_thresh = ion_thresh * recomb_f
-
-        currently = self.ionized[:n]
-        becoming  = ke > ion_thresh
-        staying   = currently & (ke > recomb_thresh)
-        self.ionized[:n] = becoming | staying
