@@ -104,7 +104,10 @@ _COLOUR_PLASMA = np.array([0.70, 0.85, 1.00], dtype=np.float32)   # ionised: blu
 # blackbody RGB at that temperature (Tanner Helland's polynomial fit to the
 # CIE colour matching functions).
 #
-# Nothing is painted on the background. The void is empty.
+# Nothing is painted on the background. The void is empty except for the
+# cosmic microwave background: a 2.725 K blackbody, rendered through the same
+# Stefan-Boltzmann + Planck-RGB + tone-mapping pipeline as every particle
+# (see cmb_background_rgba). At that temperature it is black to the eye.
 # ---------------------------------------------------------------------------
 
 # Halo size scaling — base halo is a small fixed fraction of the particle
@@ -130,13 +133,11 @@ class Viewer:
         self.speed  = 1.0   # time-scale multiplier
 
         # ---- canvas -------------------------------------------------------
-        # Pure black background: a darker void makes additive glow + the
-        # starfield pop with higher dynamic range than the original deep-blue.
-        bg = cfg.renderer.background
+        # Background = the CMB blackbody, not a painted colour (#12).
         self.canvas = scene.SceneCanvas(
             title='Universe Simulator',
             size=(cfg.renderer.width, cfg.renderer.height),
-            bgcolor=(0.005, 0.005, 0.01, 1.0),
+            bgcolor=cmb_background_rgba(cfg.renderer),
             keys='interactive',
             show=True,
         )
@@ -1015,3 +1016,30 @@ class Viewer:
 
     def run(self) -> None:
         app.run()
+
+
+# ---------------------------------------------------------------------------
+# Cosmic microwave background (#12)
+# ---------------------------------------------------------------------------
+
+CMB_TEMPERATURE_K = 2.725   # Fixsen 2009, ApJ 707, 916 (COBE/FIRAS)
+
+
+def cmb_background_rgba(renderer_cfg) -> tuple[float, float, float, float]:
+    """Canvas colour of the CMB, rendered exactly like a particle would be.
+
+    Flux = Planck RGB(T) · (T / T_ref)⁴ (Stefan-Boltzmann), then the same
+    Reinhard tone map with the same exposure as particle halos. At 2.725 K
+    that is ~10⁻¹⁵ of a 20,000 K star — far below one 8-bit level — so the
+    background renders black, as it does in a real visible-light exposure.
+    The true visible-band CMB radiance is smaller still (the Planck curve
+    peaks at 1.06 mm); the Tanner-Helland RGB fit floors at 1000 K, which
+    only sets the hue of a value that is zero on screen either way.
+    """
+    T = float(getattr(renderer_cfg, 'cmb_temperature_K', CMB_TEMPERATURE_K))
+    ref_T = float(getattr(renderer_cfg, 'reference_temperature_K', 20000.0))
+    exposure = float(getattr(renderer_cfg, 'render_exposure', 5.0))
+    rgb = Viewer._blackbody_rgb(np.array([T]))[0].astype(np.float64)
+    flux = exposure * rgb * (T / ref_T) ** 4
+    shown = flux / (1.0 + flux)
+    return (float(shown[0]), float(shown[1]), float(shown[2]), 1.0)

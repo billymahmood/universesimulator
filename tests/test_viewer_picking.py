@@ -137,3 +137,26 @@ class TestTimeTierKey:
     def test_hud_shows_tier(self, viewer):
         viewer._update_title()
         assert 'tier=fine (auto)' in viewer.canvas.title
+
+
+class TestCMBBackground:
+    """#12: the background is the 2.725 K CMB blackbody, not a painted colour."""
+
+    def test_cmb_renders_black(self, viewer_cfg):
+        from sim.viewer import cmb_background_rgba
+        r, g, b, a = cmb_background_rgba(viewer_cfg.renderer)
+        assert a == 1.0
+        assert max(r, g, b) < 1.0 / 255.0          # below one 8-bit level
+        assert r > 0.0                              # computed, not a hardcoded zero
+
+    def test_background_follows_temperature(self, viewer_cfg):
+        from sim.viewer import cmb_background_rgba
+        viewer_cfg.renderer.cmb_temperature_K = 20000.0
+        viewer_cfg.renderer.reference_temperature_K = 20000.0
+        rgb = cmb_background_rgba(viewer_cfg.renderer)[:3]
+        assert min(rgb) > 0.5                       # a 20,000 K sky would be bright blue-white
+
+    def test_canvas_uses_cmb(self, viewer):
+        from sim.viewer import cmb_background_rgba
+        expected = cmb_background_rgba(viewer.cfg.renderer)
+        np.testing.assert_allclose(viewer.canvas.bgcolor.rgba, expected, atol=1e-6)

@@ -231,7 +231,7 @@ injection:
 renderer:
   width: 1280
   height: 720
-  background: [0.02, 0.02, 0.06]
+  cmb_temperature_K: 2.725    # background = CMB blackbody (renders black in visible light)
   particle_size_base: 5.0      # base render size (px)
   particle_size_scale: 0.08    # size scales with atomic radius: base + scale * cov_radius
   show_bonds: true
