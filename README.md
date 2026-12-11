@@ -80,7 +80,7 @@ If you want to contribute toward Phase 6: pick whichever of #13 / #14 / #15 / #2
 
 ### Where to start (full priority order for contributors)
 
-All 15 open issues, ranked. Pick from the top tier if it's available; drop down a tier if those are claimed or if the scope/effort doesn't match what you can commit.
+All 11 open issues, ranked (done so far: #23 lineage, #8 save/load, #9 presets, #20 photon-photon). Pick from the top tier if it's available; drop down a tier if those are claimed or if the scope/effort doesn't match what you can commit.
 
 **Tier 1 — Critical path to Phase 6 (highest leverage on the project's main goal)**
 
@@ -91,8 +91,8 @@ Doing these in this order means the project's capstone (emergent life) becomes p
 | 1 | [#13 Explicit electrons](https://github.com/billymahmood/universesimulator/issues/13) | 4–8 weeks | Foundational chemistry rewrite. Biggest task on the board. |
 | 2 | [#14 Multi-bond reactions](https://github.com/billymahmood/universesimulator/issues/14) | 3–4 weeks | After #13 lands. Unlocks real metabolism. |
 | 3 | [#15 Stereochemistry / bond angles](https://github.com/billymahmood/universesimulator/issues/15) | 3–4 weeks | After #14. Needed for template-based replication. |
-| 4 | [#23 Lineage tracking](https://github.com/billymahmood/universesimulator/issues/23) | ~1 week | Can land **in parallel** with any of the above. Good first issue. |
-| 5 | [#6 Phase 6 — Emergent life](https://github.com/billymahmood/universesimulator/issues/6) | ~3 weeks | After all four prerequisites. |
+| ✓ | [#23 Lineage tracking](https://github.com/billymahmood/universesimulator/issues/23) | ~1 week | **Done.** `uids`, `parent_ids`, `second_parent_ids` and ancestry helpers on `World`. |
+| 4 | [#6 Phase 6 — Emergent life](https://github.com/billymahmood/universesimulator/issues/6) | ~3 weeks | After all four prerequisites. |
 
 **Tier 2 — Useful infrastructure (parallel work, easy to pick up)**
 
@@ -100,10 +100,10 @@ Doesn't block Phase 6 but improves the project. Tagged [`effort-small`](https://
 
 | Issue | Effort | Why it's useful |
 |---|---|---|
-| [#8 Save / load world state](https://github.com/billymahmood/universesimulator/issues/8) | ~1 week | Long Phase 6 runs survive restarts. Good first issue. |
-| [#9 Scenario presets](https://github.com/billymahmood/universesimulator/issues/9) | ~1 week | Protoplanetary disk, primordial soup — useful for Phase 6 testing. |
 | [#18 Wavelength tracking on photons](https://github.com/billymahmood/universesimulator/issues/18) | 3–4 weeks | Extends the photon module — opens up spectral lines. |
-| [#20 Photon-photon interactions](https://github.com/billymahmood/universesimulator/issues/20) | ~1 hour | Mostly a docstring no-op (cross-sections are unobservably small in our regime). Good for someone wanting a tiny first commit. |
+| ✓ [#8 Save / load world state](https://github.com/billymahmood/universesimulator/issues/8) | – | **Done.** `--save` / `--load` and the `S` key. |
+| ✓ [#9 Scenario presets](https://github.com/billymahmood/universesimulator/issues/9) | – | **Done.** See [Presets](#presets). |
+| ✓ [#20 Photon-photon interactions](https://github.com/billymahmood/universesimulator/issues/20) | – | **Done.** Documented as negligible in `sim/photons.py`; pair production deferred until #13 and #18. |
 
 **Tier 3 — Beautiful but optional (luxury items)**
 
@@ -120,11 +120,7 @@ Pick if you have a specific demo or visual you want to see.
 
 **Good first issues (small, clear scope, low risk)**
 
-If you're new to the codebase, start with one of these — they have well-defined scope and won't require deep architectural changes. Tagged [`good first issue`](https://github.com/billymahmood/universesimulator/labels/good%20first%20issue) on GitHub.
-
-- [#23 Lineage tracking](https://github.com/billymahmood/universesimulator/issues/23) — copies the existing `composition` pattern; pure addition
-- [#8 Save / load](https://github.com/billymahmood/universesimulator/issues/8) — file I/O, no physics changes
-- [#20 Photon-photon](https://github.com/billymahmood/universesimulator/issues/20) — literally a docstring + reference
+All three good-first-issues (#23, #8, #20) are done. For a next step with a contained scope, [#10 Time tiers](https://github.com/billymahmood/universesimulator/issues/10) (1–2 weeks) touches only the step loop.
 
 **How to claim a task**
 
@@ -144,6 +140,7 @@ If you're new to the codebase, start with one of these — they have well-define
 | `+` / `−` | Speed up / slow down |
 | `F` | Cinematic camera (auto orbit) |
 | `P` | Toggle astronomy palette (Planck colour on cores) |
+| `S` | Save a snapshot (`--save PATH`, default `snapshot.npz`); resume with `--load PATH` |
 | `R` | Reset camera |
 | `Q` / `Escape` | Quit |
 | Left-click | Inspect a particle (composition, bonds, molecule, kind) |

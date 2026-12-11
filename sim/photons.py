@@ -23,12 +23,41 @@ What this does NOT model (deliberately deferred)
 ------------------------------------------------
   - Wavelength / spectrum — each photon carries only an energy scalar
   - Compton & Rayleigh scattering — only absorption (capture)
-  - Photon-photon interactions — don't exist in nature anyway
+  - Photon-photon interactions — real, but negligible here (see below)
   - Wavelength-dependent cross-sections — uniform geometric capture
 
 A circular buffer of fixed capacity stores live photons; emission past
 capacity overwrites the oldest entry. Capacity is the only "performance
 knob" — set it high enough that typical photon lifetimes fit.
+
+Why photons never interact with each other here (issue #20)
+------------------------------------------------------------
+Photons pass straight through one another: propagation and absorption
+only ever pair a photon with matter. Classically this is exact (Maxwell's
+equations are linear, so light superposes). QED does allow two processes,
+and both are far outside this simulation's regime:
+
+  * γγ → γγ (light-by-light scattering, via a virtual e⁺e⁻ loop). Below the electron mass the Euler-Heisenberg result is
+
+        σ ≈ (973 / 10125π) · α⁴ · (ħ/m_e c)² · (ħω / m_e c²)⁶
+
+    which for visible photons (ħω ≈ 2 eV) is ~5 × 10⁻⁶⁴ cm², about 40
+    orders of magnitude below the Thomson cross-section (6.65 × 10⁻²⁵ cm²).
+    It was first seen in 2017 (ATLAS, ultra-peripheral Pb-Pb collisions at
+    the LHC).
+
+  * γγ → e⁺e⁻ (Breit-Wheeler pair production, 1934). This has a hard
+    threshold: the centre-of-mass energy must exceed 2·m_e c² = 1.022 MeV.
+    Above it the cross-section peaks at ~0.26 σ_T (≈ 1.7 × 10⁻²⁵ cm²),
+    which matters only in high-energy astrophysics (e.g. TeV gamma rays
+    from distant blazars being absorbed by intergalactic starlight). Our
+    photons carry a single energy scalar with no MeV calibration and
+    there are no explicit electrons to create, so this is not modelled.
+
+Revisit pair production only once explicit electrons (#13) and photon
+wavelength tracking (#18) exist.
+References: Breit & Wheeler, Phys. Rev. 46, 1087 (1934); Euler &
+Heisenberg, Z. Phys. 98, 714 (1936); ATLAS, Nature Phys. 13, 852 (2017).
 
 Reference: Rybicki & Lightman, "Radiative Processes in Astrophysics",
 Chapter 1 (radiative transfer equation, geometric-optics limit).

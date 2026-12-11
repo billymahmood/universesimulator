@@ -229,3 +229,21 @@ class TestNoOpCases:
         _enable_photons(cfg, speed_of_light_sim=0.0)
         w = World(cfg)
         assert w.photons is None        # constructor short-circuits
+
+
+class TestNoPhotonPhotonInteraction:
+    def test_crossing_photons_pass_through_each_other(self, cfg):
+        """#20: photons don't scatter off or absorb each other."""
+        _viewer_cfg(cfg)
+        _enable_photons(cfg)
+        w = World(cfg)
+        a = w.photons.emit_one(np.array([-100.0, 0, 0]), np.array([1.0, 0, 0]), 1.0)
+        b = w.photons.emit_one(np.array([100.0, 0, 0]), np.array([-1.0, 0, 0]), 1.0)
+        dt = 200.0 / cfg.photons.speed_of_light_sim     # each crosses the other's start
+        photons.update(w, dt=dt)
+        assert w.photons.alive[a] and w.photons.alive[b]
+        np.testing.assert_allclose(w.photons.positions[a], [100.0, 0, 0])
+        np.testing.assert_allclose(w.photons.positions[b], [-100.0, 0, 0])
+        np.testing.assert_array_equal(w.photons.directions[a], [1.0, 0, 0])
+        assert w.photons.energies[a] == w.photons.energies[b] == 1.0
+        assert w.total_photons_absorbed == 0
