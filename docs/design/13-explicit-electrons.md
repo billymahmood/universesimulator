@@ -150,7 +150,7 @@ Each phase is one commit referencing #13, with tests and the full suite green.
 
 - **D1. Architecture:** option B. Option C (eFF atom lab) can be a separate issue later.
 - **D2. Free electrons:** a quasi-neutral background gas, not explicit particles. #19's Compton scattering will use the gas density.
-- **D3. Transition metals:** d-block elements (Ti, Fe, Ni) keep their table `max_bonds` until dative bonds exist; all other elements use derived valence.
+- **D3. Transition metals:** d-block elements (Ti, Fe, Ni) keep their table `max_bonds` until dative bonds exist ([#24](https://github.com/billymahmood/universesimulator/issues/24)); all other elements use derived valence.
 - **D4. Radiative lifetimes:** real Einstein A values by default, plus a documented `radiative_rate_scale` setting (default 1.0) that multiplies every radiative rate to speed relaxation up for demos.
 - **D5. Issue text:** #13's acceptance criteria are reworded on GitHub as in §7.
 

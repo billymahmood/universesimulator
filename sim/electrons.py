@@ -61,8 +61,8 @@ tetravalent, not divalent. ``Element.max_bonds`` is no longer read for main-
 group elements; it is kept as a cross-check test (they agree from H to Ca).
 
 d-block exception (decision D3): Ti, Fe and Ni keep their table ``max_bonds``
-until dative bonds exist. PHILOSOPHY.md asks for this exception to link an
-issue: a dative-bond issue is still to be opened (see docs/NEXT_STEPS.md).
+until dative bonds exist — tracked in #24 (dative bonds: lone-pair donation
+with octet / 18-electron capacity), which removes this exception.
 
 Anions: atoms with a positive electron affinity can hold one extra electron.
 A close pair forms an ion pair (A⁺ + B⁻) when its relative kinetic energy
@@ -295,7 +295,7 @@ def promotes(Z: int) -> bool:
 def valence(Z: int, bound: int) -> int:
     """Covalent bonding capacity derived from the electron configuration."""
     if Z in _D_BLOCK and bound == Z:
-        # Decision D3: keep the table value until dative bonds exist.
+        # Decision D3: keep the table value until dative bonds exist (#24).
         return _chemical_element(Z).max_bonds
     if bound <= 0:
         return 0

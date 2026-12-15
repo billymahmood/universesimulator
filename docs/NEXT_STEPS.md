@@ -24,8 +24,8 @@ The plain suite should give 513 passed, 9 skipped. The slow run (`-m slow`) take
 
 ## 3. Immediate next steps
 
-1. **Open a "dative bonds" issue.** Decision D3 keeps Ti, Fe and Ni on their table `max_bonds` until dative bonds exist, and PHILOSOPHY.md asks for that exception to link an issue. Once it exists, put its number in the D3 comment in `sim/electrons.py`.
-2. **Start #13 phase C** on a new branch, `feat/electrons-c` (below).
+1. **Start #13 phase C** on a new branch, `feat/electrons-c` (below).
+2. **#24 dative bonds** is open: it removes the D3 table exception for Ti, Fe and Ni. It needs a design decision on bond energies (measured data only, or a derived estimate) before code; see the issue.
 
 ## 4. Then: #13 phase C (electron-pair bonds), 1–2 weeks
 
@@ -47,6 +47,7 @@ Then phase D: spectral lines for more elements where NIST A values exist, and th
 | 3 | #6 emergent life | after #13, #14 and #15 |
 | any time | #19 scattering, #21 wavelength-dependent absorption | unblocked by #18. Their issue texts say "#06" and "#01" for wavelengths and electrons; those mean #18 and #13 |
 | any time | #16 lensing, #17 volumetric rendering | standalone, `needs-architect` |
+| any time | #24 dative bonds | removes #13's D3 exception; settle the bond-energy question first; helps #15 (coordination geometry) |
 | — | #12 | umbrella; closes when #16 and #17 are done. Its CMB checkbox on GitHub isn't ticked yet |
 
 ## 6. How work has been run (conventions)

@@ -100,6 +100,7 @@ Doesn't block Phase 6 but improves the project. Tagged [`effort-small`](https://
 
 | Issue | Effort | Why it's useful |
 |---|---|---|
+| [#24 Dative (coordinate) bonds](https://github.com/billymahmood/universesimulator/issues/24) | 2–3 weeks | Lone-pair donation with octet / 18-electron capacity; lets transition metals form complexes and removes #13's table exception for Ti, Fe, Ni. |
 | ✓ [#18 Wavelength tracking on photons](https://github.com/billymahmood/universesimulator/issues/18) | – | **Done.** Planck-sampled wavelengths, Doppler shift, photons drawn in their true colour. Atomic lines follow with #13. |
 | ✓ [#8 Save / load world state](https://github.com/billymahmood/universesimulator/issues/8) | – | **Done.** `--save` / `--load` and the `S` key. |
 | ✓ [#9 Scenario presets](https://github.com/billymahmood/universesimulator/issues/9) | – | **Done.** See [Presets](#presets). |
