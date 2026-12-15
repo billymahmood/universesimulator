@@ -196,3 +196,14 @@ class TestElectronInspect:
         assert 'electrons: 24/26  charge: +2' in viewer._particle_info(1)
         viewer.world.excitation[0] = 2                # H at n = 3
         assert 'level: n=3' in viewer._particle_info(0)
+
+
+class TestConfigurationInspect:
+    """#13 phase B: single atoms show their configuration and derived valence."""
+
+    def test_config_line(self, viewer):
+        info = viewer._particle_info(2)                       # C
+        assert 'config: 1s2 2s2 2p2  valence: 4' in info
+        viewer.world.bound_electrons[0] = 2                   # H⁻
+        assert 'config: 1s2  valence: 0  lone pairs: 1' in viewer._particle_info(0)
+        assert 'charge: -1' in viewer._particle_info(0)

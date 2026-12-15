@@ -5,7 +5,8 @@ Bond formation
 --------------
 Two atoms form a bond when:
   1. Distance < bond_formation_factor * (rc_i + rc_j)
-  2. Neither has reached its max_bonds valence
+  2. Neither has reached its valence (derived from its electron configuration,
+     sim/electrons.py)
   3. Relative speed is below bond_velocity_threshold (slow enough to "stick")
   4. They are not already bonded
 
@@ -43,6 +44,7 @@ from sim.elements import (
     pauling_bond_energy_kjmol,
 )
 from sim.nuclear import coulomb_barriers_matrix, find_fusion_product, gamow_factor_sim
+from sim.electrons import valence, valence_of
 from sim.particle import Bond
 from sim.spatial import build_grid, neighbors
 
@@ -112,7 +114,9 @@ def _form_bonds(world) -> None:
     # when the global max radius (e.g. K=203 pm) would put every particle in one cell.
     present_ids  = set(int(world.elem_ids[i]) for i in range(world.n))
     bondable_rc  = [ELEMENTS_LIST[eid].covalent_radius
-                    for eid in present_ids if ELEMENTS_LIST[eid].max_bonds > 0]
+                    for eid in present_ids
+                    if valence(ELEMENTS_LIST[eid].Z, ELEMENTS_LIST[eid].Z + 1) > 0
+                    or valence(ELEMENTS_LIST[eid].Z, ELEMENTS_LIST[eid].Z) > 0]
     if not bondable_rc:
         return
 
@@ -155,7 +159,8 @@ def _form_bonds(world) -> None:
 
     for i in range(world.n):
         elem_i = ELEMENTS_LIST[world.elem_ids[i]]
-        if elem_i.max_bonds == 0 or bond_counts[i] >= elem_i.max_bonds:
+        val_i = valence_of(world, i)
+        if val_i == 0 or bond_counts[i] >= val_i:
             continue
         if ionized[i]:
             continue
@@ -170,7 +175,8 @@ def _form_bonds(world) -> None:
                 continue
 
             elem_j = ELEMENTS_LIST[world.elem_ids[j]]
-            if elem_j.max_bonds == 0 or bond_counts[j] >= elem_j.max_bonds:
+            val_j = valence_of(world, j)
+            if val_j == 0 or bond_counts[j] >= val_j:
                 continue
 
             dr   = pos[j] - pos[i]
@@ -194,8 +200,8 @@ def _form_bonds(world) -> None:
                 continue
 
             # Bond order: take as much as both atoms can support, up to triple.
-            free_i = elem_i.max_bonds - bond_counts[i]
-            free_j = elem_j.max_bonds - bond_counts[j]
+            free_i = val_i - bond_counts[i]
+            free_j = val_j - bond_counts[j]
             order  = min(free_i, free_j, 3)
             if order <= 0:
                 continue
@@ -214,7 +220,7 @@ def _form_bonds(world) -> None:
             world.total_bonds_formed += 1
             bonded.add(key)
 
-            if bond_counts[i] >= elem_i.max_bonds:
+            if bond_counts[i] >= val_i:
                 break
 
 

@@ -1,6 +1,6 @@
 # Design: electrons (#13)
 
-Status: **approved 2026-12-11 (option B)** · phase A implemented (`sim/electrons.py`) · Issue: [#13 Explicit electron particles](https://github.com/billymahmood/universesimulator/issues/13) · Blocks: #14, #15, #6 · Related: #18 (done), #19, #21
+Status: **approved 2026-12-11 (option B)** · phases A and B implemented (`sim/electrons.py`) · Issue: [#13 Explicit electron particles](https://github.com/billymahmood/universesimulator/issues/13) · Blocks: #14, #15, #6 · Related: #18 (done), #19, #21
 
 ## 1. Summary
 
@@ -130,7 +130,7 @@ Each phase is one commit referencing #13, with tests and the full suite green.
 | Phase | Scope | Estimate |
 |---|---|---|
 | **A. Electron state + ionisation** ✓ done | arrays; successive IEs; collisional ionisation and recombination; `ionized` derived; hydrogenic levels; excitation and Lyman/Balmer emission for H | 1–2 weeks |
-| **B. Configurations** | aufbau and Hund; promotion; electron affinities and anions; derived valence; `max_bonds` demoted to a cross-check | 1–2 weeks |
+| **B. Configurations** ✓ done | aufbau and Hund; promotion; electron affinities and anions; derived valence; `max_bonds` demoted to a cross-check | 1–2 weeks |
 | **C. Electron-pair bonds** | bond gating from configuration; homolytic vs heterolytic breaking; measured r_e (H₂ at 74 pm); ionic transfer; screened ion Coulomb, retiring `plasma_repulsion_factor` | 1–2 weeks |
 | **D. Photon coupling** | relaxation lines for more elements where NIST A values exist; photo-ionisation hook for #21 | about 1 week |
 | *(E. optional, own issue)* | eFF atom lab | 1–2 weeks |

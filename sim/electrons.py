@@ -47,9 +47,32 @@ in amu and length in pm fixes the sim time unit: 1 sim-second =
 √(scale · amu · pm² / eV) ≈ 19.5 fs at the default 36 770. Real rates
 (s⁻¹) are converted with that, and k_B with the same scale.
 
+Configurations and valence (phase B)
+------------------------------------
+An atom's electron configuration follows from Z and ``bound_electrons``:
+neutral atoms and anions fill subshells in the Madelung (n + l) order;
+cations lose electrons from the highest n first (so Fe²⁺ is 3d⁶, not 4s²3d⁴).
+Unpaired electrons follow Hund's rule, and bonding capacity (valence) is the
+number of unpaired electrons, after an s → p *promotion* when the bonds it
+unlocks pay for it: promotion adds two bonds and is taken when the measured
+promotion energy is below two of the strongest single bonds the element can
+form (Pauling energies over every element in the table). That is why C is
+tetravalent, not divalent. ``Element.max_bonds`` is no longer read for main-
+group elements; it is kept as a cross-check test (they agree from H to Ca).
+
+d-block exception (decision D3): Ti, Fe and Ni keep their table ``max_bonds``
+until dative bonds exist. PHILOSOPHY.md asks for this exception to link an
+issue: a dative-bond issue is still to be opened (see docs/NEXT_STEPS.md).
+
+Anions: atoms with a positive electron affinity can hold one extra electron.
+A close pair forms an ion pair (A⁺ + B⁻) when its relative kinetic energy
+covers IE(A) − EA(B) but not a plain ionisation; colliding anions lose the
+extra electron for EA(B) (detachment).
+
 Not modelled yet: excitation of anything but H, collisional de-excitation,
-the recombination cascade (recombining ions land in the ground level), and
-ion–ion Coulomb forces (phase C).
+the recombination cascade (recombining ions land in the ground level),
+mutual neutralisation of anion–cation pairs, and ion–ion Coulomb forces
+(phase C).
 
 Data
 ----
@@ -58,14 +81,25 @@ IONIZATION_ENERGIES_EV  successive ionisation energies, NIST Atomic Spectra
                         Team), retrieved 2026-12-11.
 H_EINSTEIN_A            level-averaged H I transition probabilities n → n',
                         NIST ASD (Wiese & Fuhr 2009, JPCRD 38, 565).
+PROMOTION_EV            lowest level of the promoted s¹p^(k+1) configuration,
+                        NIST ASD energy levels, retrieved 2026-12-15.
+ELECTRON_AFFINITY_EV    measured atomic electron affinities as compiled in
+                        Wikipedia's "Electron affinity (data page)", read
+                        2026-12-15 (primary sources there, e.g. Lykke et al.
+                        1991 for H; reviews: Andersen 2004, Phys. Rep. 394,
+                        157; Rienstra-Kiracofe et al. 2002, Chem. Rev. 102,
+                        231). Elements with no stable anion (He, Be, N, Ne,
+                        Mg, Ar: negative or estimated values) are omitted.
 """
 
 from __future__ import annotations
 import math
 import numpy as np
 
+from functools import lru_cache
+
 from sim import spectra
-from sim.elements import ELEMENTS_LIST
+from sim.elements import ELEMENTS_LIST, pauling_bond_energy_kjmol
 
 EV_J = 1.602176634e-19
 AMU_KG = 1.66053906660e-27
@@ -123,6 +157,27 @@ IONIZATION_ENERGIES_EV: dict[int, tuple[float, ...]] = {
          571.07, 607.02, 1540.1, 1646, 1758, 1880, 2008.1, 2130.5,
          2295.6, 2399.26, 10288.9, 10775.4,),}
 
+# s² p^k → s¹ p^(k+1) promotion energies (eV), keyed by Z.
+PROMOTION_EV: dict[int, float] = {
+    4: 2.724963,     # Be 2s2p ³P°₀
+    5: 3.55183,      # B  2s2p² ⁴P₁/₂
+    6: 4.1826219,    # C  2s2p³ ⁵S°₂
+    12: 2.7091049,   # Mg 3s3p ³P°₀
+    13: 3.598072,    # Al 3s3p² ⁴P₁/₂
+    14: 4.131904,    # Si 3s3p³ ⁵S°₂
+    20: 1.8793402,   # Ca 4s4p ³P°₀
+}
+
+# Atomic electron affinities (eV), keyed by Z; only elements with a stable anion.
+ELECTRON_AFFINITY_EV: dict[int, float] = {
+    1: 0.754195, 3: 0.618049, 5: 0.279723, 6: 1.2621226, 8: 1.46111297,
+    9: 3.4011898, 11: 0.547926, 13: 0.43283, 14: 1.3895212, 15: 0.746609,
+    16: 2.0771042, 17: 3.612725, 19: 0.501459, 20: 0.02455, 22: 0.07554,
+    26: 0.153236, 28: 1.15716,
+}
+
+KJ_PER_MOL_PER_EV = 96.48533212
+
 H_IONIZATION_EV = IONIZATION_ENERGIES_EV[1][0]      # 13.598 eV (H I)
 H_N_MAX = 4                                          # levels tracked in phase A
 
@@ -154,12 +209,111 @@ def h_line_nm(n_upper: int, n_lower: int) -> float:
 
 
 def next_ionization_ev(Z: int, bound: int, excitation: int = 0) -> float:
-    """Energy to remove one more electron; inf when fully stripped."""
+    """Energy to remove one more electron; inf when fully stripped.
+
+    For an anion (bound = Z + 1) this is the electron affinity (detachment).
+    """
     if bound <= 0:
         return math.inf
+    if bound > Z:
+        return ELECTRON_AFFINITY_EV[Z]
     if Z == 1 and bound == 1:
         return h_level_ev(1 + excitation)
     return IONIZATION_ENERGIES_EV[Z][Z - bound]
+
+
+# ---------------------------------------------------------------------------
+# Configurations, Hund's rule and valence (phase B)
+# ---------------------------------------------------------------------------
+
+_SUBSHELLS = ('1s', '2s', '2p', '3s', '3p', '4s', '3d', '4p', '5s', '4d', '5p')
+_CAPACITY = {'s': 2, 'p': 6, 'd': 10}
+_D_BLOCK = range(21, 31)
+
+
+@lru_cache(maxsize=None)
+def configuration(Z: int, bound: int) -> tuple[tuple[str, int], ...]:
+    """Ground configuration as ((subshell, electrons), …) in filling order."""
+    def fill(count):
+        out, left = [], count
+        for sh in _SUBSHELLS:
+            if left <= 0:
+                break
+            k = min(_CAPACITY[sh[-1]], left)
+            out.append([sh, k])
+            left -= k
+        return out
+    if bound >= Z:
+        return tuple((sh, k) for sh, k in fill(bound))
+    cfg = fill(Z)                       # cations: strip highest n, then highest l
+    for _ in range(Z - bound):
+        k = max(range(len(cfg)), key=lambda q: (int(cfg[q][0][0]), 'spd'.index(cfg[q][0][1]))
+                if cfg[q][1] > 0 else (-1, -1))
+        cfg[k][1] -= 1
+    return tuple((sh, k) for sh, k in cfg if k > 0)
+
+
+def configuration_str(Z: int, bound: int) -> str:
+    return ' '.join(f'{sh}{k}' for sh, k in configuration(Z, bound))
+
+
+def unpaired_electrons(Z: int, bound: int) -> int:
+    """Hund's rule: electrons spread over a subshell's orbitals before pairing."""
+    total = 0
+    for sh, k in configuration(Z, bound):
+        orbitals = _CAPACITY[sh[-1]] // 2
+        total += k if k <= orbitals else 2 * orbitals - k
+    return total
+
+
+def _outer_shell_electrons(Z: int, bound: int) -> int:
+    cfg = configuration(Z, bound)
+    if not cfg:
+        return 0
+    n_max = max(int(sh[0]) for sh, _ in cfg)
+    return sum(k for sh, k in cfg if int(sh[0]) == n_max and sh[1] in 'sp')
+
+
+def _chemical_element(Z: int):
+    """The table entry carrying Z's chemistry (Be-9, not the transient Be-8)."""
+    return max((e for e in ELEMENTS_LIST if e.Z == Z),
+               key=lambda e: (e.bond_dissociation_self, e.electronegativity, e.max_bonds))
+
+
+@lru_cache(maxsize=None)
+def _best_single_bond_ev(Z: int) -> float:
+    me = _chemical_element(Z)
+    return max(pauling_bond_energy_kjmol(me, other) for other in ELEMENTS_LIST) / KJ_PER_MOL_PER_EV
+
+
+def promotes(Z: int) -> bool:
+    """An s → p promotion pays when its two extra bonds cover its cost."""
+    return Z in PROMOTION_EV and PROMOTION_EV[Z] < 2.0 * _best_single_bond_ev(Z)
+
+
+@lru_cache(maxsize=None)
+def valence(Z: int, bound: int) -> int:
+    """Covalent bonding capacity derived from the electron configuration."""
+    if Z in _D_BLOCK and bound == Z:
+        # Decision D3: keep the table value until dative bonds exist.
+        return _chemical_element(Z).max_bonds
+    if bound <= 0:
+        return 0
+    unpaired = unpaired_electrons(Z, bound)
+    if bound == Z and promotes(Z):
+        unpaired += 2
+    return unpaired
+
+
+def lone_pairs(Z: int, bound: int) -> int:
+    """Non-bonding outer-shell pairs (main-group atoms): feeds #15's angles."""
+    if Z in _D_BLOCK:
+        return 0
+    return max(0, (_outer_shell_electrons(Z, bound) - valence(Z, bound)) // 2)
+
+
+def valence_of(world, i: int) -> int:
+    return valence(ELEMENTS_LIST[world.elem_ids[i]].Z, int(world.bound_electrons[i]))
 
 
 class _Units:
@@ -245,11 +399,18 @@ def _collisions(world, u: _Units, rng) -> None:
     dv = vel[pi] - vel[pj]
     mu = m[pi] * m[pj] / (m[pi] + m[pj])
     rel_ke = 0.5 * mu * np.einsum('ij,ij->i', dv, dv)
-    # Cheapest possible event: a first ionisation, the n=1→2 H excitation, or
-    # ionising the most excited H. Pairs below it can be skipped.
-    cheapest_ev = min(min(IONIZATION_ENERGIES_EV[ELEMENTS_LIST[e].Z][0] for e in set(world.elem_ids[:n].tolist())),
+    # Cheapest possible event: a first ionisation, an ion-pair transfer, the
+    # n=1→2 H excitation, ionising the most excited H, or detaching an anion.
+    # Pairs below it can be skipped.
+    zs = {ELEMENTS_LIST[e].Z for e in set(world.elem_ids[:n].tolist())}
+    min_ie = min(IONIZATION_ENERGIES_EV[zz][0] for zz in zs)
+    max_ea = max((ELECTRON_AFFINITY_EV.get(zz, 0.0) for zz in zs), default=0.0)
+    z_all = _z(world)
+    anion_ea = [ELECTRON_AFFINITY_EV[int(z_all[k])] for k in np.flatnonzero(world.bound_electrons[:n] > z_all)]
+    cheapest_ev = min(min_ie, min_ie - max_ea,
                       h_level_ev(1) - h_level_ev(2),
-                      h_level_ev(1 + int(world.excitation[:n].max())))
+                      h_level_ev(1 + int(world.excitation[:n].max())),
+                      min(anion_ea, default=math.inf))
     hot = rel_ke >= cheapest_ev * u.energy_per_ev * 0.999
     if not hot.any():
         return
@@ -273,6 +434,28 @@ def _collisions(world, u: _Units, rng) -> None:
             _set_relative_ke(world, i, j, e_rel - cost, rng)
             used.update((i, j))
             continue
+        # Otherwise form an ion pair A⁺ + B⁻ if the electron's move is affordable:
+        # it costs IE(A) − EA(B). Only neutral acceptors with a stable anion.
+        transfers = []
+        for a, b in ((i, j), (j, i)):
+            zb = int(z[b])
+            if world.bound_electrons[b] != zb or zb not in ELECTRON_AFFINITY_EV:
+                continue
+            if world.bound_electrons[a] > int(z[a]):
+                continue                              # anions donate by detachment only
+            ie_a = next_ionization_ev(int(z[a]), int(world.bound_electrons[a]), int(world.excitation[a]))
+            transfers.append(((ie_a - ELECTRON_AFFINITY_EV[zb]) * u.energy_per_ev, a, b))
+        if transfers:
+            cost, a, b = min(transfers)
+            if 0.0 < cost <= e_rel:
+                world.bound_electrons[a] -= 1
+                world.bound_electrons[b] += 1
+                world.excitation[a] = 0
+                world.excitation[b] = 0
+                world.total_charge_transfers += 1
+                _set_relative_ke(world, i, j, e_rel - cost, rng)
+                used.update((i, j))
+                continue
         # Otherwise lift a neutral H one level, if affordable.
         for k in (i, j):
             if z[k] == 1 and world.bound_electrons[k] == 1 and world.excitation[k] < H_N_MAX - 1:
@@ -332,7 +515,8 @@ def _recombine(world, u: _Units, dt_s: float, rng) -> None:
     near = d_sq <= R * R
     others = near.copy()
     others[np.arange(len(ions)), ions] = False                             # not its own electron
-    n_e = (others * charge[None, :]).sum(axis=1) / volume_cm3               # cm⁻³
+    # Anions carry negative charge and lower the local free-electron count.
+    n_e = np.maximum((others * charge[None, :]).sum(axis=1), 0) / volume_cm3  # cm⁻³
     # Local thermal temperature: ion KE relative to the mass-weighted mean
     # velocity of its neighbourhood (so bulk flow is not counted as heat).
     w = near * m[None, :]

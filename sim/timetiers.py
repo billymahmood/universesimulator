@@ -50,7 +50,8 @@ MODES = ('auto', 'fine', 'coarse')
 # accretion, which still runs (and still counts as activity if it fires).
 _EVENT_COUNTERS = ('total_fusions', 'total_bonds_formed', 'total_reactions',
                    'total_accretions', 'total_outgassing',
-                   'total_ionizations', 'total_recombinations', 'total_excitations')
+                   'total_ionizations', 'total_recombinations', 'total_excitations',
+                   'total_charge_transfers')
 
 _DEFAULTS = dict(
     enabled=False,

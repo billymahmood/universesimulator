@@ -17,7 +17,7 @@ For each existing covalent bond (i — j), look at every atom k within
 ``reaction_radius`` of i that is:
 
     * not already bonded to i
-    * has free valence (bond_count[k] < max_bonds)
+    * has free valence (bond_count[k] < its derived valence, sim/electrons.py)
     * not a noble gas
 
 Compute the bond energy that *would* form between i and k via Pauling:
@@ -56,6 +56,7 @@ import math
 import numpy as np
 
 from sim.elements import ELEMENTS_LIST, pauling_bond_energy_kjmol
+from sim.electrons import valence_of
 from sim.particle import Bond
 from sim.spatial import build_grid, neighbors
 
@@ -125,10 +126,11 @@ def update(world) -> None:
                 continue
 
             elem_k = ELEMENTS_LIST[elem_ids[k]]
-            if elem_k.max_bonds == 0:
+            val_k = valence_of(world, k)
+            if val_k == 0:
                 continue
             # Must have free valence ≥ bond_order
-            if elem_k.max_bonds - world.bond_counts[k] < bond_order:
+            if val_k - world.bond_counts[k] < bond_order:
                 continue
 
             d_ik_single = pauling_bond_energy_kjmol(elem_i, elem_k)

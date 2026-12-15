@@ -95,6 +95,7 @@ class World:
         self.total_ionizations:     int = 0     # electrons freed by collisions
         self.total_recombinations:  int = 0     # electrons recaptured from the gas
         self.total_excitations:     int = 0     # collisional H excitations
+        self.total_charge_transfers: int = 0    # ion pairs A⁺ + B⁻ formed in collisions
         self.total_line_photons:    int = 0     # photons from electron transitions
         self.total_velocity_clamps: int = 0    # diagnostics: each clamp breaks momentum conservation
 

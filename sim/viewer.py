@@ -1006,7 +1006,16 @@ class Viewer:
                 comp_str = ' '.join(f'{s}:{f*100:.0f}%' for s, f in top)
                 lines.append(f'comp:  {comp_str}')
 
-        # Electron state (#13): charge and, for hydrogen, the excited level.
+        # Electron state (#13): configuration for single atoms, then charge
+        # and, for hydrogen, the excited level.
+        if mass_ratio < 1.5:
+            from sim.electrons import configuration_str, valence, lone_pairs
+            b = int(w.bound_electrons[i])
+            cfg_line = f'config: {configuration_str(elem.Z, b)}  valence: {valence(elem.Z, b)}'
+            lp = lone_pairs(elem.Z, b)
+            if lp:
+                cfg_line += f'  lone pairs: {lp}'
+            lines.append(cfg_line)
         charge = elem.Z - int(w.bound_electrons[i])
         if charge or w.excitation[i]:
             e_line = f'electrons: {int(w.bound_electrons[i])}/{elem.Z}  charge: {charge:+d}'

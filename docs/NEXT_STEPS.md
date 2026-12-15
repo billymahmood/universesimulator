@@ -1,4 +1,4 @@
-# Next steps (handoff, 2026-12-11)
+# Next steps (handoff, updated 2026-12-15)
 
 Where the work stands and what to do next. Update this file whenever a step lands.
 
@@ -7,8 +7,9 @@ Where the work stands and what to do next. Update this file whenever a step land
 | Item | State |
 |---|---|
 | `main` (GitHub) | at `62019bd`: lineage #23, save/load #8, presets #9, photon-photon #20, time tiers #10, CMB background (#12 item) and wavelengths #18 are all merged and closed |
-| `feat/electrons-a` (GitHub) | **not merged yet.** Two commits on top of `main`: the approved #13 design (`docs/design/13-explicit-electrons.md`) and #13 phase A (`sim/electrons.py`). Full suite passes (474 passed, 9 skipped) and the slow preset tests pass |
-| #13 explicit electrons | design approved (option B); phase A done on the branch; phases B–D to do |
+| `feat/electrons-a` (GitHub) | **not merged.** The approved #13 design (`docs/design/13-explicit-electrons.md`) and #13 phase A (electron states, collisional ionisation, recombination, H lines) |
+| `feat/electrons-b` | **not merged; stacked on `feat/electrons-a`.** #13 phase B: configurations, Hund's rule, s→p promotion, valence derived from electrons (replacing `max_bonds` in `chemistry.py` and `reactions.py`), anions via ion-pair transfer and detachment. Full suite passes (513 passed, 9 skipped) and the slow preset tests pass |
+| #13 explicit electrons | design approved (option B); phases A and B done on branches; phases C–D to do |
 
 ## 2. Setting up on a new machine
 
@@ -16,39 +17,38 @@ Where the work stands and what to do next. Update this file whenever a step land
 git clone git@github.com:billymahmood/universesimulator.git
 cd universesimulator
 git fetch origin
-git checkout feat/electrons-a
+git checkout feat/electrons-b
 python -m pip install -r requirements.txt
 python -m pytest -q
 python -m pytest -q -m slow
 ```
 
-The plain suite should give 474 passed, 9 skipped. The slow run (`-m slow`) takes about 80 s and should give 2 passed. Four tests skip without `numba`, which is optional.
+The plain suite should give 513 passed, 9 skipped. The slow run (`-m slow`) takes about 60–80 s and should give 2 passed. Four tests skip without `numba`, which is optional.
 
-## 3. Immediate next step
+## 3. Immediate next steps
 
-**Merge `feat/electrons-a` into `main`** once you're happy with phase A:
+1. **Merge both electron branches into `main`** once you're happy with phases A and B. `feat/electrons-b` contains `feat/electrons-a`, so one merge lands both:
 
-```bash
-git checkout main
-git merge --ff-only feat/electrons-a
-git push origin main
-git push origin --delete feat/electrons-a
-```
+   ```bash
+   git checkout main
+   git merge --ff-only feat/electrons-b
+   git push origin main
+   git push origin --delete feat/electrons-a feat/electrons-b
+   ```
 
-Phase A commits reference #13 but don't close it. #13 stays open until phase D.
+   Phase commits reference #13 but don't close it. #13 stays open until phase D.
+2. **Open a "dative bonds" issue.** Decision D3 keeps Ti, Fe and Ni on their table `max_bonds` until dative bonds exist, and PHILOSOPHY.md asks for that exception to link an issue. The comment in `sim/electrons.py` points here until the issue exists.
 
-## 4. Then: #13 phase B (electron configurations), 1–2 weeks
+## 4. Then: #13 phase C (electron-pair bonds), 1–2 weeks
 
-From §6 of [the design](design/13-explicit-electrons.md):
-- **Configurations:** derive each atom's configuration from Z and `bound_electrons` using the aufbau (Madelung) order, then unpaired electrons and lone pairs by Hund's rule.
-- **Promotion:** an s electron moves to p when the extra bonds pay for it. Add NIST promotion energies for Be, B, C, Mg, Al, Si and Ca.
-- **Anions:** add electron affinities (NIST / CRC) so anions such as H⁻, O⁻ and Cl⁻ exist.
-- **Valence:** derived valence replaces `Element.max_bonds` in `chemistry.py` and `reactions.py`.
-  - **Decision D3:** d-block elements (Ti, Fe, Ni) keep their table `max_bonds` until dative bonds exist. Name that exception in a code comment that links an issue.
-  - **Regression check:** keep `max_bonds` as a test. Derived valence must equal it for every element from H to Ca.
-- **Tests:** migrate the 16 `max_bonds` lines in the 6 test files listed in design §2.
+From §5–§6 of [the design](design/13-explicit-electrons.md):
+- **Bond lengths:** add measured homonuclear r_e (CRC; H₂ = 74.1 pm), with Schomaker–Stevenson for A–B. This replaces rc_A + rc_B in `chemistry.py`, so H₂ settles at 74 ± 2 pm (#13 criterion 3).
+- **Bond breaking by energy:** homolytic (two radicals) versus heterolytic (ion pair), whichever costs less: D versus D + IE(A) − EA(B). H₂ should split into two neutral atoms (#13 criterion 4).
+- **Ionic bonds:** an electron transfers when IE(A) − EA(B) − e²/(4πε₀ r) < 0 at contact. Phase B already has the energy-gated transfer in collisions.
+- **Screened ion–ion Coulomb force** (Debye length from the local electron gas), retiring `thermal.plasma_repulsion_factor`.
+- **Mutual neutralisation** of anion–cation pairs.
 
-Then phase C (electron-pair bonds, H₂ at 74 pm, ionic transfer, screened ion Coulomb replacing `plasma_repulsion_factor`), then phase D (more spectral lines, the photo-ionisation hook for #21). Details are in design §5–§6.
+Then phase D: spectral lines for more elements where NIST A values exist, and the photo-ionisation hook for #21.
 
 ## 5. After #13
 
