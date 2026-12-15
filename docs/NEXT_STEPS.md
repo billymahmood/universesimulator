@@ -1,4 +1,4 @@
-# Next steps (handoff, updated 2026-12-15)
+# Next steps (handoff, updated 2026-12-15 after merging #13 phases A–B)
 
 Where the work stands and what to do next. Update this file whenever a step lands.
 
@@ -6,18 +6,15 @@ Where the work stands and what to do next. Update this file whenever a step land
 
 | Item | State |
 |---|---|
-| `main` (GitHub) | at `62019bd`: lineage #23, save/load #8, presets #9, photon-photon #20, time tiers #10, CMB background (#12 item) and wavelengths #18 are all merged and closed |
-| `feat/electrons-a` (GitHub) | **not merged.** The approved #13 design (`docs/design/13-explicit-electrons.md`) and #13 phase A (electron states, collisional ionisation, recombination, H lines) |
-| `feat/electrons-b` | **not merged; stacked on `feat/electrons-a`.** #13 phase B: configurations, Hund's rule, s→p promotion, valence derived from electrons (replacing `max_bonds` in `chemistry.py` and `reactions.py`), anions via ion-pair transfer and detachment. Full suite passes (513 passed, 9 skipped) and the slow preset tests pass |
-| #13 explicit electrons | design approved (option B); phases A and B done on branches; phases C–D to do |
+| `main` (GitHub) | everything is merged: lineage #23, save/load #8, presets #9, photon-photon #20, time tiers #10, CMB background (#12 item), wavelengths #18, and #13 phases A and B with the approved design (`docs/design/13-explicit-electrons.md`). Full suite: 513 passed, 9 skipped; slow preset tests pass |
+| Branches | only `main`; no open feature branches |
+| #13 explicit electrons | design approved (option B); phases A (electron states, ionisation, recombination, H lines) and B (configurations, derived valence, anions) merged; phases C–D to do; issue stays open until phase D |
 
 ## 2. Setting up on a new machine
 
 ```bash
 git clone git@github.com:billymahmood/universesimulator.git
 cd universesimulator
-git fetch origin
-git checkout feat/electrons-b
 python -m pip install -r requirements.txt
 python -m pytest -q
 python -m pytest -q -m slow
@@ -27,17 +24,8 @@ The plain suite should give 513 passed, 9 skipped. The slow run (`-m slow`) take
 
 ## 3. Immediate next steps
 
-1. **Merge both electron branches into `main`** once you're happy with phases A and B. `feat/electrons-b` contains `feat/electrons-a`, so one merge lands both:
-
-   ```bash
-   git checkout main
-   git merge --ff-only feat/electrons-b
-   git push origin main
-   git push origin --delete feat/electrons-a feat/electrons-b
-   ```
-
-   Phase commits reference #13 but don't close it. #13 stays open until phase D.
-2. **Open a "dative bonds" issue.** Decision D3 keeps Ti, Fe and Ni on their table `max_bonds` until dative bonds exist, and PHILOSOPHY.md asks for that exception to link an issue. The comment in `sim/electrons.py` points here until the issue exists.
+1. **Open a "dative bonds" issue.** Decision D3 keeps Ti, Fe and Ni on their table `max_bonds` until dative bonds exist, and PHILOSOPHY.md asks for that exception to link an issue. Once it exists, put its number in the D3 comment in `sim/electrons.py`.
+2. **Start #13 phase C** on a new branch, `feat/electrons-c` (below).
 
 ## 4. Then: #13 phase C (electron-pair bonds), 1–2 weeks
 
